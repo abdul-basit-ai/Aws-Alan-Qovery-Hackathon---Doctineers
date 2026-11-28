@@ -15,7 +15,7 @@ Thryve is excluded at the user's request. It is optional and is not one of the t
 | AWS cluster | `Hackathon Cluster 1`, ID `3bfa4a28-1a52-43f3-8e9e-be96c027ec0d` |
 | Region / cluster state | `eu-west-3` / `DEPLOYED` |
 | Git source | `abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers`, `main` |
-| Local verification | 67 tests passed including 20 browser workflows; all 20 demo PDFs independently checked, including fresh renamed uploads through the runtime pipeline. Existing teammate data is preserved. Live gateway chat previously returned HTTP 200 and READY with claude-sonnet |
+| Local verification | 75 tests passed including 25 browser workflows, confirmed extraction reset and fresh renamed uploads of all 20 synthetic PDFs. Teammate source PDFs and handoff exports are included under demo/. Existing live data is preserved. Live gateway chat previously returned HTTP 200 and READY with claude-sonnet |
 | Integrated source | Extraction and UI improvements from [PR #1](https://github.com/abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers/pull/1) are integrated into `main` at the user's request |
 
 The CLI is authenticated in the approved host execution context. The earlier unauthenticated result came from the restricted execution context and is superseded. No custom organization skill preset applies. The infrastructure Blueprint catalog was inspected; no separate managed database or bucket is needed for the current single-instance SQLite design.

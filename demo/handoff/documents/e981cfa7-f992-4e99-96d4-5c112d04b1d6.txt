@@ -1,0 +1,27 @@
+[Page 1]
+CENTRE D'OSTÉODENSITOMÉTRIE PARIS EST Date : 10/04/2026
+Imagerie Osseuse Agréée · Appareil Hologic Horizon A · 19 Place de la République, 75003 Paris
+COMPTE-RENDU D'OSTÉODENSITOMÉTRIE (ABSORPTIOMÉTRIE BIPHOTONIQUE DXA)
+Patiente : Mme MERCIER Claire | Née le : 14/03/1981 (45 ans) | Sexe : F
+INS : 2 81 03 75 111 042 18 | Réf. dossier : DXA-2026-0410-551 | Acte CCAM : PAQK007 · Prescripteur : Dr L. VASSEUR (MG)
+RÉSULTATS D'EXAMENS
+ANALYSE / BIOMARQUEUR RÉSULTAT UNITÉ VALEURS DE RÉF.
+Rachis lombaire (L1-L4) — DMO 0,758 * g/cm2 Réf. adulte jeune
+Rachis lombaire (L1-L4) — T-score -2,7 * DS > -1,0 DS (Ostéoporose <= -2,5)
+Rachis lombaire (L1-L4) — Z-score -2,4 * DS > -2,0 DS pour l'âge
+Col fémoral gauche — DMO / T-score -2,1 * DS > -1,0 DS (Ostéopénie)
+Hanche totale gauche — T-score -1,8 * DS > -1,0 DS
+INDICATION RÉGLEMENTAIRE (HAS / ASSURANCE MALADIE)
+Premier examen d'ostéodensitométrie chez une femme de 45 ans présentant deux critères majeurs
+d'éligibilité : antécédent documenté de corticothérapie systémique orale >= 7,5 mg/j d'équivalent
+prednisone pendant 4 mois consécutifs (2025) et antécédent personnel de fracture périphérique de faible
+énergie de l'extrémité inférieure du radius gauche (2024).
+CONCLUSION MÉDICALE
+OSTÉOPOROSE DENSITOMÉTRIQUE AVÉRÉE AU RACHIS LOMBAIRE (T-score = -2,7 DS <= -2,5 DS selon la définition
+OMS, Z-score = -2,4 DS) associée à une ostéopénie corticale au col fémoral (-2,1 DS).
+Conduite recommandée : Réalisation d'un bilan biologique phosphocalcique et rénal de seconde intention,
+supplémentation en vitamine D et introduction d'un traitement anti-ostéoporotique par bisphosphonate
+après bilan bucco-dentaire.
+Dr Claire DUMONT, Rhumatologue — Ostéodensitométrie
+RPPS : 10003119402 — Contrôle qualité fantôme quotidien conforme
+Document médical synthétique (patient fictif — Alan x Qovery x AWS AI Health Hack #2)

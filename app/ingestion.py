@@ -10,7 +10,7 @@ from uuid import uuid4
 from pydantic import ValidationError
 
 from app.schemas import Extraction
-from app.storage import DocumentMissing, Store
+from app.storage import DocumentMissing, ExtractionReset, Store
 
 try:
     from app import extraction
@@ -45,6 +45,7 @@ def new_document(filename: str, size_bytes: int) -> dict:
 
 
 def extract_document(store: Store, document_id: str) -> tuple[dict, dict]:
+    generation = store.extraction_generation()
     document = store.get(document_id)
     if extraction is None:
         raise ParserUnavailable("PDF extraction is unavailable. Install the PDF parser dependencies.")
@@ -63,7 +64,7 @@ def extract_document(store: Store, document_id: str) -> tuple[dict, dict]:
     except ValidationError:
         raise IngestionError("The extraction did not meet the API schema and evidence requirements.") from None
     try:
-        store.save_extraction(document_id, payload, artifact=artifact)
+        store.save_extraction(document_id, payload, artifact=artifact, expected_generation=generation)
     except (TypeError, ValueError):
         raise IngestionError("The full extraction could not be represented as JSON.") from None
     return payload, artifact
@@ -206,7 +207,7 @@ def ingest_directory(input_dir: Path, output_dir: Path, data_dir: Path) -> dict:
                 records[document_id] = _export_document(output_dir, document_id, artifact)
             records[document_id]["input_paths"].append(report["input_path"])
             report.update(status="extracted", document_id=document_id, quality=artifact["quality"])
-        except IngestionError as error:
+        except (IngestionError, ExtractionReset) as error:
             report.update(status="failed", error=str(error))
         except (OSError, sqlite3.Error, DocumentMissing):
             report.update(status="failed", error="The PDF or its extraction could not be read or stored.")

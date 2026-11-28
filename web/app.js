@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const state = { token: "", connected: false, connecting: false, capabilities: {}, documents: [], selected: null, extraction: null, matching: null, selectionVersion: 0, sessionVersion: 0, chatVersion: 0, tab: "overview", uploading: false, chatting: false, loadingSelection: false, refreshing: false, queue: [], pendingDelete: null, deleting: false, chatController: null, extractionJob: null, artifactDownload: null, controllers: new Set() };
+const state = { token: "", connected: false, connecting: false, capabilities: {}, documents: [], selected: null, extraction: null, matching: null, selectionVersion: 0, sessionVersion: 0, chatVersion: 0, tab: "overview", uploading: false, chatting: false, loadingSelection: false, refreshing: false, queue: [], pendingDelete: null, deleting: false, clearingExtractions: null, chatController: null, extractionJob: null, artifactDownload: null, controllers: new Set() };
 const statusLabels = { awaiting_extraction: "Awaiting extraction", extracted: "Extracted", matched: "Evidence matched" };
 const assistantIntroduction = $("chat-messages").firstElementChild.cloneNode(true);
 
@@ -75,14 +75,15 @@ function updateChatAvailability() {
   const providerName = provider === "gateway" ? "Hackathon gateway" : provider === "bedrock" ? "Amazon Bedrock" : "Model provider";
   const hasContext = Boolean(state.selected && state.extraction);
   const extracting = selectedDocumentExtracting();
+  const resetting = Boolean(state.clearingExtractions);
   $("agent-status").textContent = !state.connected ? "Not connected" : configured ? "Ready when you are" : "Awaiting configuration";
   $("model-provider").textContent = provider === "gateway" || provider === "bedrock" ? `Claude via ${providerName}` : "Claude document assistant";
   $("chat-availability").textContent = !state.connected ? "Connect your workspace to ask Mo a question." : !configured ? "Claude is awaiting model configuration." : extracting ? "Extracting this PDF. Document questions will be available when the saved results are refreshed." : state.loadingSelection ? "Loading this document's saved context..." : state.chatting ? "Mo is working on your question. Clear this conversation to cancel." : hasContext ? "Answers use saved extraction. Each question is independent." : state.selected ? "General questions only: this PDF has not been extracted and is not sent to Mo." : "Ask a general question, or select an extracted document for context.";
   $("chat-context-label").textContent = hasContext ? "DOCUMENT CONTEXT" : "GENERAL MODE";
   $("chat-context").textContent = hasContext ? state.selected.filename : state.selected ? `${state.selected.filename} · PDF not included` : "No document attached";
   $("chat-input").placeholder = hasContext ? "What would you like to understand about this document?" : "Ask a general question (no PDF context)...";
-  $("chat-input").disabled = !configured || state.chatting || state.loadingSelection || extracting;
-  $("send-button").disabled = !configured || state.chatting || state.loadingSelection || extracting || !$("chat-input").value.trim();
+  $("chat-input").disabled = !configured || state.chatting || state.loadingSelection || extracting || resetting;
+  $("send-button").disabled = !configured || state.chatting || state.loadingSelection || extracting || resetting || !$("chat-input").value.trim();
   $("clear-chat-button").disabled = !$("chat-messages").querySelector(".chat-message") && !$("chat-input").value;
   $("chat-character-count").textContent = `${$("chat-input").value.length.toLocaleString()} / ${$("chat-input").maxLength.toLocaleString()}`;
   const prompts = hasContext ? [
@@ -99,7 +100,7 @@ function updateChatAvailability() {
     if (button.firstElementChild) button.firstElementChild.textContent = prompt[0];
     else button.textContent = prompt[0];
     button.dataset.prompt = prompt[1];
-    button.disabled = !configured || state.chatting || state.loadingSelection || extracting;
+    button.disabled = !configured || state.chatting || state.loadingSelection || extracting || resetting;
   }
 }
 
@@ -109,13 +110,13 @@ function setConnection(connected, label) {
   $("connection-dot").classList.toggle("connected", connected);
   $("connection-button").setAttribute("aria-label", `Workspace connection: ${label}`);
   $("collect-status").textContent = connected ? `${state.documents.length} document${state.documents.length === 1 ? "" : "s"} collected` : "Connect to begin";
-  $("refresh-button").disabled = !connected || state.refreshing || state.uploading;
-  $("file-input").disabled = !connected || state.uploading || state.refreshing || Boolean(state.extractionJob);
-  $("welcome-upload").disabled = !connected || state.uploading || state.refreshing || Boolean(state.extractionJob);
-  $("drop-zone").setAttribute("aria-disabled", String(!connected || state.uploading || state.refreshing || state.extractionJob));
+  $("refresh-button").disabled = !connected || state.refreshing || state.uploading || Boolean(state.clearingExtractions);
+  $("file-input").disabled = !connected || state.uploading || state.refreshing || Boolean(state.extractionJob) || Boolean(state.clearingExtractions);
+  $("welcome-upload").disabled = $("file-input").disabled;
+  $("drop-zone").setAttribute("aria-disabled", String($("file-input").disabled));
   $("retry-connection-button").disabled = state.connecting;
-  $("delete-button").disabled = !connected || state.deleting || state.loadingSelection || selectedDocumentExtracting();
-  $("download-button").disabled = !connected || state.loadingSelection;
+  $("delete-button").disabled = !connected || state.deleting || state.loadingSelection || selectedDocumentExtracting() || Boolean(state.clearingExtractions);
+  $("download-button").disabled = !connected || state.loadingSelection || Boolean(state.clearingExtractions);
   updateChatAvailability();
   updateExtractionControls();
 }
@@ -132,9 +133,10 @@ function resetChat() {
 
 function clearWorkspace() {
   for (const controller of state.controllers) controller.abort("workspace-change");
-  Object.assign(state, { documents: [], selected: null, extraction: null, matching: null, capabilities: {}, uploading: false, loadingSelection: false, refreshing: false, deleting: false, pendingDelete: null, extractionJob: null, artifactDownload: null, queue: [] });
+  Object.assign(state, { documents: [], selected: null, extraction: null, matching: null, capabilities: {}, uploading: false, loadingSelection: false, refreshing: false, deleting: false, pendingDelete: null, clearingExtractions: null, extractionJob: null, artifactDownload: null, queue: [] });
   state.selectionVersion += 1;
   $("delete-dialog").close();
+  $("clear-extractions-dialog").close();
   $("cancel-delete-button").disabled = false;
   $("refresh-button").textContent = "Refresh";
   resetChat();
@@ -203,6 +205,7 @@ function renderDocuments() {
   $("document-results-count").textContent = query || filter !== "all" ? `${documents.length} of ${state.documents.length} shown` : `${state.documents.length} document${state.documents.length === 1 ? "" : "s"}`;
   $("clear-search-button").hidden = !query && filter === "all";
   $("collect-status").textContent = state.connected ? `${state.documents.length} document${state.documents.length === 1 ? "" : "s"} collected` : "Connect to begin";
+  updateClearExtractionsControls();
   if (!documents.length) {
     list.append(node("p", "empty-list", !state.connected ? "Connect to view your documents." : state.documents.length ? "No documents match these filters. Try a different name or clear the filters." : "Your library starts here. Add a PDF to begin."));
     return;
@@ -228,6 +231,7 @@ async function optionalResult(path) {
 }
 
 async function selectDocument(id, focus = false) {
+  if (state.clearingExtractions) return false;
   const version = ++state.selectionVersion;
   const session = state.sessionVersion;
   state.selected = state.documents.find((item) => item.id === id) || null;
@@ -294,13 +298,14 @@ function extractionActions() {
 
 function updateExtractionControls() {
   for (const button of document.querySelectorAll('[data-action="extract-pdf"]')) {
-    button.disabled = !state.connected || state.loadingSelection || state.deleting || state.uploading || Boolean(state.extractionJob);
+    button.disabled = !state.connected || state.loadingSelection || state.deleting || state.uploading || Boolean(state.extractionJob) || Boolean(state.clearingExtractions);
     button.textContent = selectedDocumentExtracting() ? "Extracting PDF..." : state.extractionJob ? "Another PDF is extracting..." : state.uploading ? "Batch processing..." : state.extraction ? "Re-extract PDF" : "Extract PDF";
   }
   for (const button of document.querySelectorAll('[data-action="download-extracted-json"]')) {
-    button.disabled = !state.connected || state.loadingSelection || selectedDocumentExtracting() || Boolean(state.artifactDownload);
+    button.disabled = !state.connected || state.loadingSelection || selectedDocumentExtracting() || Boolean(state.artifactDownload) || Boolean(state.clearingExtractions);
     button.textContent = state.artifactDownload?.documentId === state.selected?.id ? "Preparing JSON..." : "Download extracted JSON";
   }
+  updateClearExtractionsControls();
 }
 
 function renderSelected(loading = false, errorMessage = "") {
@@ -428,7 +433,7 @@ function renderMatching() {
 
 async function extractDocument() {
   const selected = state.selected;
-  if (!selected || !state.connected || state.capabilities.extraction !== true || state.extractionJob || state.uploading || state.loadingSelection || state.deleting) return;
+  if (!selected || !state.connected || state.capabilities.extraction !== true || state.extractionJob || state.uploading || state.loadingSelection || state.deleting || state.clearingExtractions) return;
   const job = { documentId: selected.id, filename: selected.filename, session: state.sessionVersion, controller: new AbortController() };
   const queueItem = state.queue.find((item) => item.documentId === selected.id);
   if (queueItem) { queueItem.status = "extracting"; queueItem.error = ""; renderQueue(); }
@@ -470,7 +475,7 @@ async function extractDocument() {
 
 async function downloadExtractedJson() {
   const selected = state.selected;
-  if (!selected || !state.extraction || !state.connected || state.artifactDownload || selectedDocumentExtracting()) return;
+  if (!selected || !state.extraction || !state.connected || state.artifactDownload || selectedDocumentExtracting() || state.clearingExtractions) return;
   const download = { documentId: selected.id, filename: selected.filename, session: state.sessionVersion };
   state.artifactDownload = download;
   updateExtractionControls();
@@ -512,7 +517,7 @@ function selectTab(name, focus = false) {
 }
 
 async function refreshDocuments() {
-  if (!state.connected || state.refreshing || state.uploading) return;
+  if (!state.connected || state.refreshing || state.uploading || state.clearingExtractions) return;
   const session = state.sessionVersion;
   const selection = state.selectionVersion;
   state.refreshing = true;
@@ -608,7 +613,7 @@ async function extractUploadedItem(item, uploaded, session) {
 
 async function uploadFiles(files) {
   const chosen = [...files];
-  if (!chosen.length || !state.connected) return;
+  if (!chosen.length || !state.connected || state.clearingExtractions) return;
   if (state.extractionJob) { showNotice("A PDF is being extracted. Add files when it finishes.", "info"); return; }
   if (state.refreshing) { showNotice("The library is refreshing. Add files when it finishes.", "info"); return; }
   if (state.uploading) { showNotice("A batch is already uploading. Add more files when it finishes.", "info"); return; }
@@ -673,8 +678,80 @@ function cancelPendingUploads() {
   $("upload-status").textContent = "Pending files cancelled. The current upload and extraction will finish.";
 }
 
+function clearExtractionsBusy() {
+  return state.uploading || state.refreshing || state.loadingSelection || state.deleting || Boolean(state.extractionJob) || Boolean(state.artifactDownload) || Boolean(state.clearingExtractions);
+}
+
+function updateClearExtractionsControls() {
+  const busy = clearExtractionsBusy();
+  $("clear-extractions-button").disabled = !state.connected || !state.documents.length || busy;
+  $("confirm-clear-extractions").disabled = !state.connected || busy;
+  $("confirm-clear-extractions").textContent = state.clearingExtractions ? "Clearing data..." : "Clear extracted data";
+  $("cancel-clear-extractions").disabled = Boolean(state.clearingExtractions);
+  $("clear-extractions-dialog").setAttribute("aria-busy", String(Boolean(state.clearingExtractions)));
+}
+
+function openClearExtractionsDialog() {
+  if (!state.connected || !state.documents.length || clearExtractionsBusy()) return;
+  $("clear-extractions-error").textContent = "";
+  $("clear-extractions-error").hidden = true;
+  updateClearExtractionsControls();
+  $("clear-extractions-dialog").showModal();
+  $("cancel-clear-extractions").focus();
+}
+
+async function clearExtractions() {
+  if (!state.connected || !state.documents.length || clearExtractionsBusy()) return;
+  const operation = { session: state.sessionVersion, selectedId: state.selected?.id || null };
+  state.clearingExtractions = operation;
+  state.selectionVersion += 1;
+  state.chatVersion += 1;
+  for (const controller of state.controllers) controller.abort("workspace-reset");
+  state.chatController = null;
+  state.chatting = false;
+  $("chat-messages").querySelectorAll(".pending").forEach((message) => message.remove());
+  $("clear-extractions-error").hidden = true;
+  setConnection(true, "Connected");
+  try {
+    const result = await request("/extractions", { method: "DELETE" });
+    if (operation.session !== state.sessionVersion || state.clearingExtractions !== operation) return;
+    if (!Number.isInteger(result.documents_reset) || result.documents_reset < 0) throw new Error("The server did not confirm the reset. Refresh the library to verify its current state.");
+    state.documents = state.documents.map((item) => ({ ...item, status: "awaiting_extraction", page_count: null, error: null }));
+    state.selected = state.documents.find((item) => item.id === operation.selectedId) || null;
+    state.extraction = null;
+    state.matching = null;
+    state.queue = [];
+    $("upload-status").textContent = "";
+    $("document-search").value = "";
+    $("document-filter").value = "all";
+    resetChat();
+    renderQueue();
+    renderDocuments();
+    renderSelected();
+    state.clearingExtractions = null;
+    $("clear-extractions-dialog").close();
+    showNotice(`Extracted data cleared for ${result.documents_reset} document${result.documents_reset === 1 ? "" : "s"}. Original PDFs remain available to extract again. Exported files are unchanged.`, "success");
+    await refreshDocuments();
+  } catch (error) {
+    if (operation.session !== state.sessionVersion || error.cancelled) return;
+    if (error.status === 401 || error.status === 403) {
+      $("clear-extractions-dialog").close();
+      reportError(error);
+    } else {
+      $("clear-extractions-error").textContent = `No reset was confirmed. ${friendlyError(error)} You can retry, or close this dialog and refresh to check the saved state.`;
+      $("clear-extractions-error").hidden = false;
+    }
+  } finally {
+    if (operation.session === state.sessionVersion) {
+      if (state.clearingExtractions === operation) state.clearingExtractions = null;
+      setConnection(state.connected, $("connection-label").textContent);
+      if (!$("clear-extractions-dialog").open && !$("clear-extractions-button").disabled && $("clear-extractions-button").offsetParent !== null) $("clear-extractions-button").focus({ preventScroll: true });
+    }
+  }
+}
+
 function openDeleteDialog() {
-  if (!state.selected || state.deleting || selectedDocumentExtracting()) return;
+  if (!state.selected || state.deleting || selectedDocumentExtracting() || state.clearingExtractions) return;
   state.pendingDelete = { id: state.selected.id, filename: state.selected.filename };
   $("delete-filename").textContent = state.selected.filename;
   $("confirm-delete-button").disabled = false;
@@ -688,6 +765,7 @@ async function deleteDocument() {
   if (!selected || state.deleting || !state.connected) return;
   const session = state.sessionVersion;
   state.deleting = true;
+  updateClearExtractionsControls();
   $("confirm-delete-button").disabled = true;
   $("confirm-delete-button").textContent = "Deleting...";
   $("cancel-delete-button").disabled = true;
@@ -767,7 +845,7 @@ function addMessage(role, text, label) {
 async function sendMessage(event) {
   event.preventDefault();
   const message = $("chat-input").value.trim();
-  if (!message || state.chatting || state.loadingSelection || selectedDocumentExtracting() || !state.connected || !claudeConfigured()) return;
+  if (!message || state.chatting || state.loadingSelection || selectedDocumentExtracting() || state.clearingExtractions || !state.connected || !claudeConfigured()) return;
   const session = state.sessionVersion;
   const selection = state.selectionVersion;
   const version = ++state.chatVersion;
@@ -828,6 +906,13 @@ $("file-input").addEventListener("change", (event) => uploadFiles(event.target.f
 $("welcome-upload").addEventListener("click", () => $("file-input").click());
 $("refresh-button").addEventListener("click", refreshDocuments);
 $("cancel-queue-button").addEventListener("click", cancelPendingUploads);
+$("clear-extractions-button").addEventListener("click", openClearExtractionsDialog);
+$("cancel-clear-extractions").addEventListener("click", () => $("clear-extractions-dialog").close());
+$("confirm-clear-extractions").addEventListener("click", clearExtractions);
+$("clear-extractions-dialog").addEventListener("cancel", (event) => { if (state.clearingExtractions) event.preventDefault(); });
+$("clear-extractions-dialog").addEventListener("close", () => {
+  if (!state.clearingExtractions && !$("clear-extractions-button").disabled && $("clear-extractions-button").offsetParent !== null) $("clear-extractions-button").focus({ preventScroll: true });
+});
 $("delete-button").addEventListener("click", openDeleteDialog);
 $("cancel-delete-button").addEventListener("click", () => $("delete-dialog").close());
 $("confirm-delete-button").addEventListener("click", deleteDocument);

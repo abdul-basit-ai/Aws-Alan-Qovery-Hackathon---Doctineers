@@ -1,10 +1,10 @@
 # Extraction data for guideline integration
 
-The existing 20 synthetic demo documents and their extracted results remain in the local workspace. They are available for building the matching component while the same parser handles future uploaded PDFs at runtime.
+The 20 synthetic demo documents and their extracted results are available in the repository under `demo/`. The existing local workspace remains available too. Use the saved artifacts to build matching while the same parser handles future uploaded PDFs at runtime.
 
 ## Offline handoff
 
-The ignored `output/extraction/` directory contains:
+Clone main and open `demo/handoff/`. The original local copy remains in ignored `output/extraction/`. Both provide:
 
 | File | Intended use |
 | --- | --- |
@@ -17,7 +17,7 @@ Use `artifact.observations` for recognized table measurements and `artifact.sect
 
 Each observation includes the printed value, unit when present, reference information when present, source page and exact source quote. Keep the parent document ID with those fields. Report dates and specimen collection dates are separate. Preserve history instead of collapsing reports into a single current value. Check `quality.warnings`, `pages_requiring_review` and `pages_requiring_ocr` before consuming results.
 
-The archive `output/teammate-extraction-handoff.zip` packages these saved exports with the contracts and validation report for manual sharing. It excludes credentials, the database and original PDFs. The JSON contains source medical text from the explicitly synthetic demo corpus. The archive and exports are local artifacts and are not in GitHub.
+The committed archive `demo/teammate-handoff.zip` packages the synthetic PDFs, manifest, saved exports, contracts and validation report. It excludes credentials and the live database. The JSON contains source medical text from the explicitly synthetic demo corpus. The same archive is available locally as `output/teammate-extraction-handoff.zip`. Source PDFs are also directly available under `demo/pdfs/` for upload tests.
 
 ## Live API integration
 
@@ -27,5 +27,7 @@ The archive `output/teammate-extraction-handoff.zip` packages these saved export
 4. Submit matching results to `PUT /api/v1/documents/{id}/matching` with `If-Match` set to that extraction ETag. If extraction changed, the API returns 412 and matching must be recomputed.
 
 Use the configured workspace bearer token for all API calls. Critical recommendations remain pending clinical review. Replacing extraction invalidates earlier matches. A new upload receives a new document ID; use IDs returned by that workspace rather than assuming IDs from an offline export already exist in another deployment.
+
+The authenticated `DELETE /api/v1/extractions` endpoint clears saved extraction/artifact/matching results and resets documents to awaiting extraction. It keeps uploaded PDFs and document IDs, and leaves offline exports untouched. The app exposes this through **Clear extracted data** with confirmation. An extraction started before a reset cannot restore its old results; it returns 409 and must be started again.
 
 See [integration contract](integration-contract.md), [artifact contract](extraction-contract.md) and [validation report](extraction-validation.md). Local extraction performs no clinical calculations or guideline decisions. These results validate the supplied selectable-text documents; OCR is not implemented.

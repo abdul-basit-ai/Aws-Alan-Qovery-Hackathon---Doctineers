@@ -45,15 +45,15 @@ All `/api/v1` endpoints use the configured bearer token. Worker credentials belo
 
 ## Sample validation and teammate data
 
-The provided PDFs are regression inputs for the reusable upload pipeline. Tests upload renamed copies into temporary empty stores and verify newly generated extraction results. Tests do not modify the active workspace or depend on preloaded answers. The existing local extracted documents and exports are retained for the teammate building guideline matching; see the [teammate handoff](docs/teammate-extraction-handoff.md).
+The [committed synthetic demo](demo/README.md) contains all 20 PDFs, saved JSON/text exports and a [downloadable handoff archive](demo/teammate-handoff.zip) for the teammate building guideline matching. Tests upload renamed PDFs into temporary empty stores and verify newly generated results; they do not modify the active workspace or depend on preloaded answers. Existing local documents and exports are retained too. See the [teammate handoff](docs/teammate-extraction-handoff.md).
 
-Optional batch ingestion is also available. The supplied PDFs stay under ignored local storage. Run this from the repository root to register and extract them without modifying the originals:
+Optional batch ingestion is also available. Run this from the repository root to register and extract the shared synthetic PDFs without modifying the reference files:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/ingest_documents.py --input data/documents/claire_45yo_20_pdfs/pdfs --output output/extraction --data-dir data
+.\.venv\Scripts\python.exe scripts/ingest_documents.py --input demo/pdfs --output output/extraction --data-dir data
 ```
 
-Identical PDFs reuse their existing document IDs on subsequent runs. `output/extraction/corpus.json` contains full per-document artifacts, `profile.json` groups reports by evidenced patient identity and date of birth, and `documents/` contains individual JSON and text exports. Historical measurements and report/collection dates remain separate. These exports and PDFs are excluded from Git and Docker.
+Identical PDFs reuse their existing document IDs on subsequent runs. `output/extraction/corpus.json` contains full per-document artifacts, `profile.json` groups reports by evidenced patient identity and date of birth, and `documents/` contains individual JSON and text exports. Historical measurements and report/collection dates remain separate. Runtime uploads and generated exports remain ignored; only the explicitly shared synthetic reference copies under `demo/` are versioned. Demo data is excluded from the Docker image.
 
 The [extraction contract](docs/extraction-contract.md) describes the reusable fields and provenance. Full source text is preserved even when a narrative fact is not normalized into a structured field; structured measurements cover recognized table layouts. The parser performs no guideline matching or clinical calculations.
 
@@ -92,7 +92,7 @@ The suite uses installed Microsoft Edge on Windows when available. Set `MO_UI_BR
 
 ## Storage and deployment
 
-Run one process and one replica with persistent `DATA_DIR`. Replacing extraction invalidates existing guideline results. Deleting a document removes its original PDF and saved results. The repository and Docker build ignore uploaded documents, secrets and generated data.
+Run one process and one replica with persistent `DATA_DIR`. Replacing extraction invalidates existing guideline results. Deleting a document removes its original PDF and saved results. **Clear extracted data** clears every document's saved extraction, full artifact and matching results after confirmation while retaining uploaded PDFs for another run. Offline handoffs remain unchanged. Runtime uploads, secrets and generated data stay ignored; the deliberately shared synthetic `demo/` reference is versioned but excluded from Docker.
 
 The deployment target is the provided [Qovery organization](https://console.qovery.com/organization/ce33faa5-2aec-4d8b-b828-a0db95a02e78/overview) on AWS. Authenticated discovery confirmed team-Doctineers / Firstbuild / Hackathon Cluster 1 in eu-west-3. Deployment files are prepared; no cloud resources have been created. Use the team's repository above with the root Dockerfile. Live gateway inference has passed locally and must be checked again from the deployed service. Direct AWS model credentials are only needed if selecting Bedrock instead of the supplied gateway. The [hackathon checklist](docs/hackathon-checklist.md) tracks deployment, Claude and PR-preview evidence; Thryve is excluded.
 

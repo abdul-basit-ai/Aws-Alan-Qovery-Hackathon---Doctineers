@@ -1,6 +1,6 @@
 # PDF extraction integration contract
 
-This extends the document-intake API without breaking the existing extraction result schema or the active UI redesign. Source PDFs remain in ignored data storage and are never committed. Extraction operates on PDF bytes, never on the supplied manifest or generation script. The supplied manifest may be used only for independent validation.
+This extends the document-intake API without breaking the existing extraction result schema. Runtime uploads remain in ignored data storage. The user explicitly authorized the synthetic reference PDFs and exports under `demo/` for teammate integration. Extraction operates on PDF bytes, never on the supplied manifest or generation script. The supplied manifest may be used only for independent validation.
 
 ## Ownership and integration
 

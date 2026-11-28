@@ -14,7 +14,9 @@ from app.extraction import ExtractionError, extract_pdf, to_api_extraction
 from app.schemas import Extraction
 
 
-CORPUS = Path(__file__).resolve().parents[1] / "data/documents/claire_45yo_20_pdfs"
+CORPUS = Path(__file__).resolve().parents[1] / "demo"
+if not (CORPUS / "pdfs").is_dir():
+    CORPUS = Path(__file__).resolve().parents[1] / "data/documents/claire_45yo_20_pdfs"
 
 
 def normalized(text):

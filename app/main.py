@@ -16,7 +16,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app import ingestion, llm
 from app.schemas import ChatRequest, Document, Extraction, Matching
-from app.storage import DocumentMissing, ExtractionChanged, ExtractionMissing, Store
+from app.storage import DocumentMissing, ExtractionChanged, ExtractionMissing, ExtractionReset, Store
 
 
 class BodyLimitMiddleware:
@@ -103,6 +103,10 @@ def create_app() -> FastAPI:
     async def outdated_extraction(request, exception):
         return JSONResponse({"detail": "Extraction changed. Fetch its current version and recompute matching."}, status_code=412)
 
+    @application.exception_handler(ExtractionReset)
+    async def reset_extraction(request, exception):
+        return JSONResponse({"detail": str(exception)}, status_code=409)
+
     @application.exception_handler(sqlite3.Error)
     @application.exception_handler(OSError)
     async def unavailable_storage(request, exception):
@@ -156,6 +160,10 @@ def create_app() -> FastAPI:
     @router.get("/documents")
     def list_documents():
         return {"documents": store.list()}
+
+    @router.delete("/extractions")
+    def clear_extractions() -> dict[str, int]:
+        return {"documents_reset": store.clear_extractions()}
 
     @router.get("/documents/{document_id}", response_model=Document)
     def get_document(document_id: UUID):

@@ -77,6 +77,13 @@ class WorkspaceBrowserTests(unittest.TestCase):
         self.pending_extraction_route = None
         self.extraction_payload = copy.deepcopy(SYNTHETIC_EXTRACTION)
         self.api_events = []
+        self.clear_requests = []
+        self.clear_status = 200
+        self.matching_documents = {"synthetic-labs"}
+        self.delay_documents = False
+        self.pending_documents_route = None
+        self.delay_delete = False
+        self.pending_delete_route = None
         self.context = self.browser.new_context(viewport={"width": 1440, "height": 1000}, service_workers="block", reduced_motion="reduce")
         self.context.route("**/api/v1**", self.handle_api)
         self.page = self.context.new_page()
@@ -102,7 +109,21 @@ class WorkspaceBrowserTests(unittest.TestCase):
         elif method == "GET" and path == "/capabilities":
             respond({"claude": True, "llm_provider": "gateway", "bedrock": False, "extraction": self.extraction_available, "matching": False})
         elif method == "GET" and path == "/documents":
-            respond({"documents": self.documents})
+            if self.delay_documents:
+                self.pending_documents_route = route
+            else:
+                respond({"documents": self.documents})
+        elif method == "DELETE" and path == "/extractions":
+            self.clear_requests.append(request.headers.get("authorization"))
+            if self.clear_status != 200:
+                respond({"detail": "Synthetic reset unavailable; please retry."}, self.clear_status)
+            else:
+                count = len(self.extracted_documents | self.matching_documents)
+                self.extracted_documents.clear()
+                self.matching_documents.clear()
+                for document in self.documents:
+                    document.update(status="awaiting_extraction", page_count=None, error=None)
+                respond({"documents_reset": count})
         elif method == "POST" and path == "/documents":
             payload = request.post_data_buffer.decode("utf-8", errors="replace")
             match = re.search(r'filename="([^"]+)"', payload)
@@ -133,7 +154,10 @@ class WorkspaceBrowserTests(unittest.TestCase):
             elif method == "DELETE" and len(parts) == 2:
                 self.deleted.append(document_id)
                 self.documents = [entry for entry in self.documents if entry["id"] != document_id]
-                route.fulfill(status=204, body="")
+                if self.delay_delete:
+                    self.pending_delete_route = route
+                else:
+                    route.fulfill(status=204, body="")
             elif method == "GET" and len(parts) == 2:
                 respond(document)
             elif method == "POST" and parts[-1] == "extract":
@@ -156,7 +180,8 @@ class WorkspaceBrowserTests(unittest.TestCase):
                 available = document_id in self.extracted_documents
                 respond(self.extraction_payload if available else {"detail": "No extraction yet."}, 200 if available else 404)
             elif method == "GET" and parts[-1] == "matching":
-                respond(SYNTHETIC_MATCHING if document_id == "synthetic-labs" else {"detail": "No matching yet."}, 200 if document_id == "synthetic-labs" else 404)
+                available = document_id in self.matching_documents
+                respond(SYNTHETIC_MATCHING if available else {"detail": "No matching yet."}, 200 if available else 404)
             elif method == "GET" and parts[-1] == "file":
                 route.fulfill(status=200, content_type="application/pdf", body=b"%PDF-1.4\nSYNTHETIC BROWSER FIXTURE\n%%EOF")
             else:
@@ -523,6 +548,113 @@ class WorkspaceBrowserTests(unittest.TestCase):
         expect(self.page.locator("#chat-context-label")).to_have_text("GENERAL MODE")
         expect(self.page.locator("#chat-messages")).to_contain_text("SYNTHETIC assistant response")
         self.assertEqual(self.chat_requests[0]["document_id"], None)
+
+    def test_clear_extractions_cancel_keyboard_and_mobile(self):
+        self.open_workspace()
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.locator('[data-panel-switch="documents"]:visible').first.click()
+        self.page.locator("#clear-extractions-button").click()
+        expect(self.page.locator("#clear-extractions-dialog")).to_be_visible()
+        expect(self.page.locator("#clear-extractions-dialog")).to_contain_text("Your uploaded PDFs remain")
+        expect(self.page.locator("#clear-extractions-dialog")).to_contain_text("exported or downloaded files are unaffected")
+        expect(self.page.locator("#cancel-clear-extractions")).to_be_focused()
+        self.assert_no_horizontal_overflow()
+        self.page.screenshot(path=str(self.output_dir / "clear-extractions-mobile-390.png"), full_page=True)
+        self.page.keyboard.press("Escape")
+        expect(self.page.locator("#clear-extractions-dialog")).to_be_hidden()
+        expect(self.page.locator("#clear-extractions-button")).to_be_focused()
+        self.page.locator("#clear-extractions-button").click()
+        self.page.locator("#cancel-clear-extractions").click()
+        self.assertEqual(self.clear_requests, [])
+        self.assertEqual(len(self.documents), 2)
+        self.assertIn("synthetic-labs", self.extracted_documents)
+
+    def test_clear_extractions_confirm_preserves_pdfs_and_discards_chat(self):
+        self.open_workspace()
+        self.page.locator("#connection-button").click()
+        self.page.locator("#api-token").fill("synthetic-reset-token")
+        self.page.locator("#connection-form button[type=submit]").click()
+        expect(self.page.locator("#document-panel")).to_have_attribute("aria-busy", "false")
+        self.delay_chat = True
+        self.page.locator("#chat-input").fill("Pending question before clearing")
+        with self.page.expect_request("**/agent/chat"):
+            self.page.locator("#send-button").click()
+        self.page.locator("#clear-extractions-button").click()
+        self.page.locator("#confirm-clear-extractions").click()
+        expect(self.page.locator("#clear-extractions-dialog")).to_be_hidden()
+        expect(self.page.locator("#notice")).to_contain_text("Extracted data cleared")
+        expect(self.page.locator("#document-list button")).to_have_count(2)
+        expect(self.page.locator("#document-panel")).to_have_attribute("aria-busy", "false")
+        self.pending_chat_route.fulfill(status=200, content_type="application/json", body=json.dumps({"reply": "STALE PRE-RESET ANSWER", "model_id": "synthetic"}))
+        expect(self.page.locator("#chat-messages")).not_to_contain_text("Pending question")
+        expect(self.page.locator("#chat-messages")).not_to_contain_text("STALE PRE-RESET")
+        expect(self.page.locator("#chat-context-label")).to_have_text("GENERAL MODE")
+        self.page.locator("#tab-extraction").click()
+        expect(self.page.locator("#panel-extraction")).to_contain_text("Awaiting extraction")
+        self.page.locator("#tab-matching").click()
+        expect(self.page.locator("#panel-matching")).not_to_contain_text("SYNTHETIC-GUIDELINE")
+        self.assertEqual(self.clear_requests, ["Bearer synthetic-reset-token"])
+        self.assertEqual(self.deleted, [])
+        self.assertTrue(all(item["status"] == "awaiting_extraction" and item["page_count"] is None for item in self.documents))
+        with self.page.expect_download() as event:
+            self.page.locator("#download-button").click()
+        self.assertIn(b"SYNTHETIC BROWSER FIXTURE", Path(event.value.path()).read_bytes())
+
+    def test_clear_extractions_error_retains_results_and_allows_retry(self):
+        self.clear_status = 503
+        self.open_workspace()
+        self.page.locator("#tab-extraction").click()
+        self.page.locator("#clear-extractions-button").click()
+        self.page.locator("#confirm-clear-extractions").click()
+        expect(self.page.locator("#clear-extractions-error")).to_contain_text("Synthetic reset unavailable")
+        expect(self.page.locator("#confirm-clear-extractions")).to_be_enabled()
+        expect(self.page.locator("#panel-extraction")).to_contain_text("Synthetic measurement")
+        self.assertIn("synthetic-labs", self.extracted_documents)
+        self.clear_status = 200
+        self.page.locator("#confirm-clear-extractions").click()
+        expect(self.page.locator("#clear-extractions-dialog")).to_be_hidden()
+        expect(self.page.locator("#panel-extraction")).to_contain_text("Awaiting extraction")
+        self.assertEqual(len(self.clear_requests), 2)
+        self.assertEqual(len(self.documents), 2)
+
+    def test_clear_extractions_auth_failure_requires_reconnect(self):
+        self.clear_status = 401
+        self.open_workspace()
+        self.page.locator("#clear-extractions-button").click()
+        self.page.locator("#confirm-clear-extractions").click()
+        expect(self.page.locator("#clear-extractions-dialog")).to_be_hidden()
+        expect(self.page.locator("#connection-label")).to_have_text("Reconnect workspace")
+        expect(self.page.locator("#clear-extractions-button")).to_be_disabled()
+        expect(self.page.locator("#chat-input")).to_be_disabled()
+        self.assertIn("synthetic-labs", self.extracted_documents)
+        self.assertEqual(self.deleted, [])
+
+    def test_clear_extractions_is_disabled_during_mutations_and_refresh(self):
+        self.extraction_available = True
+        self.delay_upload = True
+        self.delay_extraction = True
+        self.open_workspace()
+        self.page.locator("#file-input").set_input_files({"name": "SYNTHETIC-busy.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 busy fixture"})
+        expect(self.page.locator('#upload-queue [data-state="uploading"]')).to_have_count(1)
+        expect(self.page.locator("#clear-extractions-button")).to_be_disabled()
+        self.pending_upload_route.fulfill(status=201, content_type="application/json", body=json.dumps(self.pending_upload_document))
+        expect(self.page.locator('#upload-queue [data-state="extracting"]')).to_have_count(1)
+        expect(self.page.locator("#clear-extractions-button")).to_be_disabled()
+        self.pending_extraction_route.fulfill(status=200, content_type="application/json", body=json.dumps(self.extraction_payload))
+        expect(self.page.locator("#clear-extractions-button")).to_be_enabled()
+        self.delay_documents = True
+        self.page.locator("#refresh-button").click()
+        expect(self.page.locator("#clear-extractions-button")).to_be_disabled()
+        self.delay_documents = False
+        self.pending_documents_route.fulfill(status=200, content_type="application/json", body=json.dumps({"documents": self.documents}))
+        expect(self.page.locator("#clear-extractions-button")).to_be_enabled()
+        self.delay_delete = True
+        self.page.locator("#delete-button").click()
+        self.page.locator("#confirm-delete-button").click()
+        expect(self.page.locator("#clear-extractions-button")).to_be_disabled()
+        self.pending_delete_route.fulfill(status=204, body="")
+        expect(self.page.locator("#clear-extractions-button")).to_be_enabled()
+        self.assertEqual(self.clear_requests, [])
 
 
 if __name__ == "__main__":

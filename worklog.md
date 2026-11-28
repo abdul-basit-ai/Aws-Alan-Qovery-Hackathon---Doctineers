@@ -20,6 +20,8 @@ Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI 
 - User clarified that the PDFs are examples for building a reusable pipeline that extracts future uploads, not a substitute for runtime extraction. Connect automatic extraction after UI upload and prove fresh-store processing without saved answers.
 - User then explicitly requested retaining all existing extracted data for a teammate. Preserve the current loaded documents and exports; do not switch or clear the active workspace. The proposed empty-demo setup is cancelled before any storage configuration change.
 - User explicitly requested pushing all completed work to main. This supersedes keeping the feature PR unmerged. Continue excluding credentials, PDFs, runtime data and generated exports from Git.
+- User now requests only main, with every other branch fully merged before removal, and an app option to clear previous extraction. Implement confirmed reset of saved extraction/artifact/matching only; keep original PDFs and do not run it against the live workspace during development.
+- User explicitly requests publishing teammate handoffs to GitHub with everything on main. This supersedes excluding the selected synthetic reference PDFs and exports: publish reviewed copies under demo/pdfs and demo/handoff plus a downloadable archive. Keep credentials, runtime database and unrelated local data excluded.
 
 ## Owners
 
@@ -31,6 +33,7 @@ Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI 
 - Parser: pdf_parser (GPT-6.2 Astra, high) completed app/extraction.py and app/extraction_support/. Ingestion: pdf_ingestion (GPT-6.2 Sol, high) owns app/ingestion.py, app/main.py, app/storage.py, scripts/ingest_documents.py and tests/test_ingestion.py.
 - Independent extraction verification: pdf_validation (GPT-6.2 Astra, high) owns tests/test_extraction.py and docs/extraction-validation.md. Root owns dependencies and extraction contract. The completed UI lanes have handed off; api is connecting extraction/export actions in web/app.js and docs/ui.md only.
 - Runtime upload follow-up: api owns web/app.js, docs/ui.md and tests/test_ui.py; pdf_validation owns tests/test_upload_pipeline.py for isolated fresh-store validation. Root assembles, owns README, integration/extraction docs, teammate handoff and this worklog. Both peers were notified directly to preserve the active data store.
+- Extraction reset: pdf_ingestion owns app/storage.py, app/main.py, app/ingestion.py and tests/test_extraction_reset.py. api owns web/index.html, web/styles.css, web/app.js, docs/ui.md and tests/test_ui.py. Root assembles, owns Git consolidation, public synthetic handoff copy, contracts and final validation. No peer may clear live data.
 
 ## Unfinished work
 
@@ -49,6 +52,9 @@ Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI 
 - [x] Validate redesigned desktop/mobile experience and critical interactions in a browser, resolve findings, and publish the integrated update.
 - [x] Automatically extract future UI uploads with truthful progress/review/failure states and retry support.
 - [x] Verify runtime extraction from freshly uploaded sample bytes and a novel PDF in isolated stores; preserve and package the existing teammate artifacts.
+- [x] Verify all other branch tips are included in main and remove redundant branches.
+- [x] Add and validate confirmed clear-extraction UI/API with stale-job protection, keeping PDFs and exports intact.
+- [ ] Publish the reset feature and explicitly authorized synthetic handoff data/archive on main.
 - [x] Verify live gateway inference through the local app using approved network execution. Direct AWS region/credentials and boto3 are only needed if switching to the optional direct Bedrock provider.
 - [x] Select and inspect the Git remote; repository is empty and the connected GitHub account has write access.
 - [x] Publish the checked application source to the selected repository.
@@ -120,3 +126,10 @@ Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI 
 - Validation passed 67 tests: 47 API/provider/parser/ingestion/runtime-upload tests and 20 browser workflows. Fresh temporary stores processed all 20 renamed sample uploads and a newly generated PDF without preloaded artifacts. Root verified every one of the 20 current live artifacts remains exactly equal to the retained exports, and inspected the mobile failure/retry presentation.
 - Prepared output/teammate-extraction-handoff.zip with 47 files: unchanged JSON/text exports and handoff/contracts/validation docs. The ZIP excludes original PDFs, database and credentials and remains ignored. Source guidance is docs/teammate-extraction-handoff.md. The active app continues using ./data with existing results available; no restart or data reset occurred.
 - Fetched origin and verified a clean tree; main fast-forwarded to tested feature commit 36ce7b2 without conflicts or application changes, then pushed successfully to origin/main at the user's request. The prior 67 passing tests still cover the unchanged implementation. Credentials and local teammate data remain excluded. No preview environment existed; Challenge 03 will require a subsequent PR after preview integration is enabled.
+- Fresh remote discovery found only main and feat/mo-workspace-experience. The feature tip 36ce7b2 is fully included in main; no unmerged remote branch exists. Safe branch cleanup and extraction-reset lanes are underway. Synthetic handoff publication is now explicitly authorized.
+- Deleted the fully merged feature branch locally and remotely, with a remote-tip lease guarding against concurrent changes. Only main remains. No application commits were discarded.
+- Reset UI/backend lanes completed. DELETE /api/v1/extractions clears results atomically and keeps original PDFs/metadata; a persistent generation counter rejects earlier in-flight parser jobs. UI confirmation, cancel/focus, errors/retry, busy controls and context isolation are tested. No live reset was executed.
+- All 75 tests passed: 50 backend/parser/provider/ingestion/runtime/reset tests and 25 browser workflows. Corpus tests now prefer committed demo/pdfs so a fresh clone exercises all 20 sample uploads without local artifacts.
+- Prepared demo/pdfs with 20 byte-identical explicitly synthetic sources, demo/manifest.json and demo/handoff with 43 JSON/text exports. demo/teammate-handoff.zip contains 69 verified files with sources, exports and contracts; the same archive is copied to ignored output for local sharing. All source hashes and per-document JSON copies were verified. Docker's existing allowlist excludes demo data.
+- Added Git binary attributes for PDFs and ZIPs so Windows line-ending conversion cannot change PDF offsets or invalidate the published source hashes. Staged bytes are checked against original artifacts before publication.
+- Restarted the verified local app as hidden PID 19196. Readiness, reset endpoint registration and opening/cancelling its dialog passed. All 20 saved live artifacts still exactly match the retained handoff; DATA_DIR remains ./data.

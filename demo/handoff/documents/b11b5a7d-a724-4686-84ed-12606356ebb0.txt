@@ -1,0 +1,21 @@
+[Page 1]
+LABORATOIRE CERBALLIANCE — PARIS NATION Date : 21/07/2026
+LBM Cerballiance Paris Est · 6 Place de la Nation, 75012 Paris · Hématologie Cellulaire
+COMPTE-RENDU D'ANALYSES — NUMÉRATION FORMULE SANGUINE (NFS)
+Patiente : Mme MERCIER Claire | Née le : 14/03/1981 (45 ans) | Sexe : F
+INS : 2 81 03 75 111 042 18 | Réf. dossier : CB-2026-0721-6403 | Prescripteur : Dr L. VASSEUR (MG) · Prélevé le : 21/07/2026
+RÉSULTATS D'EXAMENS
+ANALYSE / BIOMARQUEUR RÉSULTAT UNITÉ VALEURS DE RÉF.
+Hématies (Globules rouges) 4,58 T/L 4,00 - 5,20
+Hémoglobine 13,6 g/dL 12,0 - 16,0
+Hématocrite 40,4 % 36,0 - 46,0
+VGM (Volume globulaire moyen) 88,2 fL 80,0 - 98,0
+Leucocytes (Globules blancs) 6,3 G/L 4,0 - 10,0
+Polynucléaires neutrophiles 3,6 G/L 1,8 - 7,5
+Lymphocytes 2,0 G/L 1,0 - 4,0
+Plaquettes (Numération) 195 G/L 150 - 400
+COMMENTAIRE D'HÉMATOLOGIE
+Hémogramme et numération plaquettaire sur sang total EDTA strictement dans les limites physiologiques.
+Dr Marc DELANNOY, Biologiste médical
+RPPS : 10001482930 — Validation biologique finale
+Document médical synthétique (patient fictif — Alan x Qovery x AWS AI Health Hack #2)

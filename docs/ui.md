@@ -20,6 +20,12 @@ Use **Download extracted JSON** to save the full extraction artifact, including 
 
 Refresh after an external worker submits results. Guideline results preserve supporting citations, safe source links and critical recommendations marked clinical review pending. The interface never approves recommendations or fabricates missing results. Servers without the extraction capability retain the honest waiting-for-integration views.
 
+## Clear saved extraction results
+
+The library's **Clear extracted data** action opens a confirmation dialog. Confirming removes all workspace extracted text, observations, full extraction artifacts and guideline matching results. Uploaded PDFs, their library entries and previously exported/downloaded files remain unchanged. You can extract the originals again afterward. This action does not run until the dialog is confirmed.
+
+The action is disabled while uploads, extraction, deletion, refresh or document loading are active. Cancellation and Escape leave data untouched. While a reset is running, its dialog cannot be dismissed as if the operation had been cancelled. A successful reset clears local chat and result context, refreshes the library and marks originals awaiting extraction. In-flight chat replies cannot restore the cleared context. Errors keep the current view and expose a retry; an authentication error requires reconnecting.
+
 ## Assistant workflow
 
 The composer identifies its context and selected provider. An extracted document contributes its saved extraction. A selected PDF without extraction is explicitly excluded: the assistant stays in general mode and sends `document_id: null`. The original PDF is never silently included in a chat request.

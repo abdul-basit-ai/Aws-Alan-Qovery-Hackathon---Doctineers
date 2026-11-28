@@ -16,6 +16,7 @@ The app is a single FastAPI service started with `uvicorn app.main:app --host 0.
 - `GET /api/v1/documents/{id}`: document object.
 - `GET /api/v1/documents/{id}/file`: authenticated original PDF download for extraction workers, returned as an attachment.
 - `DELETE /api/v1/documents/{id}`: delete document and dependent results; return 204.
+- `DELETE /api/v1/extractions`: clear all saved extraction, artifact and matching results in one transaction; return `{documents_reset: integer}`. Retain original PDFs, document IDs and upload metadata; reset status to `awaiting_extraction`, page_count/error to null. No offline exports or files outside the registered results are removed. The UI requires confirmation. Running local parser jobs from before the reset are rejected with 409 instead of repopulating cleared data; explicit new worker submissions after the reset remain accepted.
 - `GET /api/v1/documents/{id}/extraction`: validated extraction or 404 when absent. Returns a strong quoted SHA-256 `ETag` header identifying the saved extraction content.
 - `POST /api/v1/documents/{id}/extract`: run the local parser against the saved original, atomically save the validated projection and full artifact, invalidate prior matching, and return extraction plus its `ETag`. No model call. Invalid/unreadable PDFs return an actionable 422; missing parser dependencies return 503.
 - `GET /api/v1/documents/{id}/artifact`: full local-parser JSON with raw/canonical/layout text, positioned words, tables, identity and dates with evidence, sections, measurements and quality notes. Returns 404 before local extraction or after an external extraction replacement. See the [extraction contract](extraction-contract.md).
@@ -36,7 +37,7 @@ The UI upload pipeline calls `POST /documents`, then `POST /documents/{id}/extra
 
 ## Boundaries
 
-No sample or generated clinical results are presented as real extraction. UI displays actual saved results and waiting states for missing integrations. Auth tokens remain only in page memory. Document content and credentials are excluded from source control, Docker build context and logs. Replacing extraction through an external worker also removes any stale rich artifact. The parser and matching team use these replaceable JSON contracts; no clinical rules are implemented here.
+No sample or generated clinical results are presented as real extraction. UI displays actual saved results and waiting states for missing integrations. Auth tokens remain only in page memory. Runtime document content and credentials are excluded from source control, Docker build context and logs. The explicitly authorized synthetic reference dataset under `demo/` is versioned for teammate testing and excluded from Docker. Replacing extraction through an external worker also removes any stale rich artifact. The parser and matching team use these replaceable JSON contracts; no clinical rules are implemented here.
 
 ## Limits and errors
 

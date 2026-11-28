@@ -1,0 +1,19 @@
+[Page 1]
+LABORATOIRE BIOGROUP — PARIS PARMENTIER Date : 04/07/2025
+Biogroup LCD · 48 Avenue de la République, 75011 Paris · Microbiologie
+COMPTE-RENDU DE MICROBIOLOGIE — ECBU
+Patiente : Mme MERCIER Claire | Née le : 14/03/1981 (44 ans) | Sexe : F
+INS : 2 81 03 75 111 042 18 | Réf. dossier : BG-2025-0704-3319 | Prescripteur : Dr L. VASSEUR (MG) · Prélevé le : 04/07/2025
+RÉSULTATS D'EXAMENS
+ANALYSE / BIOMARQUEUR RÉSULTAT UNITÉ VALEURS DE RÉF.
+Leucocytes urinaires 185 000 * /mL < 10 000
+Hématies urinaires 24 000 * /mL < 10 000
+Cellules épithéliales Rares Absence / Rares
+Culture bactériologique Positive * Stérile
+Germe identifié : Escherichia coli 10^6 * UFC/mL < 10^3
+ANTIBIOGRAMME RÉSUMÉ & INTERPRÉTATION
+Souche d'Escherichia coli sauvage multisensible (sensible à : Fosfomycine-trométamol, Pivmécillinam,
+Nitrofurantoïne, Céfixime). Profil compatible avec une cystite aiguë simple.
+Dr Sophie TESSIER, Biologiste médical
+RPPS : 10100219488 — Laboratoire Biogroup
+Document médical synthétique (patient fictif — Alan x Qovery x AWS AI Health Hack #2)

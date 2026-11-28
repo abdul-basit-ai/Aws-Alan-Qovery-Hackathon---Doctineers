@@ -1,0 +1,19 @@
+[Page 1]
+LABORATOIRE CERBALLIANCE — PARIS NATION Date : 09/11/2023
+LBM Cerballiance Paris Est · 6 Place de la Nation, 75012 Paris · Accréditation COFRAC
+COMPTE-RENDU D'ANALYSES DE BIOLOGIE MÉDICALE
+Patiente : Mme MERCIER Claire | Née le : 14/03/1981 (42 ans) | Sexe : F
+INS : 2 81 03 75 111 042 18 | Réf. dossier : CB-2023-1109-7120 | Prescripteur : Dr L. VASSEUR (MG) · Prélevé le : 09/11/2023
+RÉSULTATS D'EXAMENS
+ANALYSE / BIOMARQUEUR RÉSULTAT UNITÉ VALEURS DE RÉF.
+TSH ultra-sensible (3e gén.) 2,14 mUI/L 0,40 - 4,00
+T4 libre (FT4) 14,8 pmol/L 11,5 - 22,7
+Ferritine sérique 38 µg/L 20 - 150
+Coefficient de saturation transferrine 24 % 20 - 45
+Vitamine B12 sérique 342 pg/mL 190 - 800
+Folates sériques (Vitamine B9) 8,4 ng/mL > 3,9
+COMMENTAIRE BIOLOGIQUE
+Bilan martial, vitaminique et thyroïdien sans anomalie significative. Euthyroïdie biologique.
+Dr Marc DELANNOY, Biologiste médical
+RPPS : 10001482930 — Validation biologique finale
+Document médical synthétique (patient fictif — Alan x Qovery x AWS AI Health Hack #2)

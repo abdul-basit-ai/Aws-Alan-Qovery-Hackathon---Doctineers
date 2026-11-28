@@ -1,0 +1,26 @@
+[Page 1]
+ASSISTANCE PUBLIQUE - HÔPITAUX DE PARIS (AP-HP) Date : 03/09/2026
+Hôpital Saint-Antoine · Exploration Fonctionnelle d'Hépatologie · 75012 Paris
+COMPTE-RENDU D'ÉLASTOMÉTRIE HÉPATIQUE IMPULSIONNELLE (FIBROSCAN)
+Patiente : Mme MERCIER Claire | Née le : 14/03/1981 (45 ans) | Sexe : F
+INS : 2 81 03 75 111 042 18 | Réf. dossier : APHP-HEP-2026-090312 | Examen du 03/09/2026 · FibroScan 630 Expert (Sonde M, à jeun)
+RÉSULTATS D'EXAMENS
+ANALYSE / BIOMARQUEUR RÉSULTAT UNITÉ VALEURS DE RÉF.
+Score FIB-4 d'adressage (07/2026) 1,69 * index Zone intermédiaire >= 1,30
+Élasticité hépatique médiane (LSM) 4,8 kPa < 8,0 kPa (Absence fibrose)
+Critère qualité IQR / Médiane 11 % <= 30 % (10 mesures valides)
+Atténuation contrôlée (CAP) 246 dB/m < 248 dB/m (S0-S1 minime)
+INDICATION (RECOMMANDATIONS EASL-EASD-EASO 2024)
+Évaluation non invasive de seconde intention chez une patiente de 45 ans suivie pour un diabète de type 2
+sous Metformine (et ostéoporose récemment prise en charge), suite au calcul d'un score FIB-4 à 1,69 (>=
+1,30) en rapprochant le bilan hépatique du 02/07/2026 (ASAT 44 U/L, ALAT 36 U/L) et la NFS du 21/07/2026
+(Plaquettes 195 G/L).
+CONCLUSION HÉPATOLOGIQUE
+EXAMEN NORMAL ET RASSURANT : Élasticité hépatique médiane mesurée à 4,8 kPa (< 8,0 kPa), correspondant à
+un stade F0-F1, ÉLIMINANT UNE FIBROSE HÉPATIQUE SIGNIFICATIVE OU AVANCÉE.
+La patiente ne présente pas de maladie fibrosante du foie. Aucun suivi hépatologique spécialisé ni
+biopsie n'est nécessaire ; poursuite des mesures hygiéno-diététiques habituelles et simple recontrôle du
+score FIB-4 en médecine de ville dans 2 à 3 ans.
+Dr Claire VERDIER, Hépatologue — Praticien Hospitalier
+RPPS : 10100572910 — AP-HP Hôpital Saint-Antoine
+Document médical synthétique (patient fictif — Alan x Qovery x AWS AI Health Hack #2)

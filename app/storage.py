@@ -19,6 +19,10 @@ class ExtractionChanged(Exception):
     pass
 
 
+class ExtractionReset(Exception):
+    pass
+
+
 class Store:
     def __init__(self, directory: str | Path):
         self.root = Path(directory).resolve()
@@ -52,6 +56,9 @@ class Store:
                 "CREATE TABLE IF NOT EXISTS results ("
                 "document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE, "
                 "kind TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(document_id, kind));"
+                "CREATE TABLE IF NOT EXISTS extraction_state ("
+                "id INTEGER PRIMARY KEY CHECK(id=1), generation INTEGER NOT NULL);"
+                "INSERT OR IGNORE INTO extraction_state VALUES (1, 0);"
             )
 
     def ready(self):
@@ -143,10 +150,34 @@ class Store:
         ).fetchone()
         return json.loads(row["payload"]) if row else None
 
-    def save_extraction(self, document_id: str, payload: dict, *, artifact: dict | None = None):
+    def extraction_generation(self) -> int:
+        with self.connection() as connection:
+            return self._extraction_generation(connection)
+
+    @staticmethod
+    def _extraction_generation(connection) -> int:
+        return connection.execute("SELECT generation FROM extraction_state WHERE id=1").fetchone()[0]
+
+    def clear_extractions(self) -> int:
+        with self.lock, self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            affected = connection.execute(
+                "UPDATE documents SET status='awaiting_extraction',page_count=NULL,error=NULL "
+                "WHERE status<>'awaiting_extraction' OR page_count IS NOT NULL OR error IS NOT NULL "
+                "OR id IN (SELECT document_id FROM results WHERE kind IN ('extraction', 'artifact', 'matching'))"
+            ).rowcount
+            connection.execute("DELETE FROM results WHERE kind IN ('extraction', 'artifact', 'matching')")
+            connection.execute("UPDATE extraction_state SET generation=generation+1 WHERE id=1")
+        return affected
+
+    def save_extraction(
+        self, document_id: str, payload: dict, *, artifact: dict | None = None, expected_generation: int | None = None,
+    ):
         with self.lock, self.connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             self._document(connection, document_id)
+            if expected_generation is not None and expected_generation != self._extraction_generation(connection):
+                raise ExtractionReset("Extraction was cleared while this document was processing. Run extraction again.")
             connection.execute(
                 "INSERT OR REPLACE INTO results VALUES (?, 'extraction', ?)",
                 (document_id, json.dumps(payload)),

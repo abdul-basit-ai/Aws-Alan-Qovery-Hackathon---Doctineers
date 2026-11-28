@@ -1,0 +1,9 @@
+{
+  "input_pdfs": 20,
+  "unique_documents": 20,
+  "pages": 20,
+  "observations": 45,
+  "patients": 1,
+  "idempotent": true,
+  "originals_unchanged": true
+}

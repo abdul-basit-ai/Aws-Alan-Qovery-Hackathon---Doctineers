@@ -1,0 +1,33 @@
+[Page 1]
+ASSISTANCE PUBLIQUE - HÔPITAUX DE PARIS (AP-HP) Date : 19/01/2025
+Hôpital Tenon · Service de Pneumologie et Allergologie · 4 rue de la Chine, 75020 Paris
+COMPTE-RENDU D'HOSPITALISATION — PNEUMOLOGIE
+Patiente : Mme MERCIER Claire | Née le : 14/03/1981 (43 ans) | Sexe : F
+INS : 2 81 03 75 111 042 18 | Réf. dossier : APHP-TEN-2025-011904 | Séjour du 15/01/2025 au 19/01/2025 (4 jours)
+MOTIF D'HOSPITALISATION
+Exacerbation sévère hypoxémiante d'asthme tardif à phénotype éosinophilique associée à une poussée de
+polypose naso-sinusienne obstructive résistante aux traitements inhalés.
+ANTÉCÉDENTS NOTABLES
+Personnel : Asthme connu aggravé depuis 8 mois avec anosmie intermittente ; diabète de type 2 sous
+Metformine 1000 mg x2/j ; fracture de Pouteau-Colles du poignet gauche consolidée (février 2024).
+Familial : Mère opérée d'une fracture cervicale vraie du col fémoral à 72 ans après chute domestique.
+Père : HTA.
+Mode de vie : Non fumeuse, pas d'exposition professionnelle allergisante, consommation d'alcool quasi
+nulle.
+ÉVOLUTION DANS LE SERVICE
+Amélioration respiratoire sous nébulisations bronchodilatatrices rapprochées, oxygénothérapie nasale
+sevrée à J2 et corticothérapie systémique. Polynucléaires éosinophiles initiaux à 780 /mm3 avant
+corticoïdes. Surveillance glycémique capillaire montrant une discrète hyperglycémie cortico-induite
+maîtrisée.
+En réunion de concertation asthme sévère, indication d'un relais par corticothérapie orale prolongée à
+dose lentement dégressive dans l'attente du bilan pré-biothérapie anti-IL5R.
+TRAITEMENT ET CONSIGNES DE SORTIE
+1. PREDNISONE (CORTANCYL) par voie orale : 20 mg le matin pendant 1 mois, puis 15 mg le matin pendant 1
+mois, puis 10 mg le matin pendant 2 mois (durée totale prescrite : 4 mois consécutifs).
+2. Association inhalée Béclométasone / Formotérol / Glycopyrronium 2 bouffées matin et soir.
+3. Poursuite Metformine 1000 mg x2/j et autosurveillance glycémique.
+4. Consultation de réévaluation pneumologique à 4 mois pour introduction biothérapie et sevrage
+cortisonique.
+Pr Antoine LEFEBVRE, Chef de Service adjoint — Pneumologie
+RPPS : 10001590384 — AP-HP Hôpital Tenon
+Document médical synthétique (patient fictif — Alan x Qovery x AWS AI Health Hack #2)

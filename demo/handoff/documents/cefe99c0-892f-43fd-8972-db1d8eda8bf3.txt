@@ -1,0 +1,20 @@
+[Page 1]
+LABORATOIRE CERBALLIANCE — PARIS NATION Date : 02/05/2026
+LBM Cerballiance Paris Est · 6 Place de la Nation, 75012 Paris · Biochimie Hormonale
+COMPTE-RENDU D'ANALYSES — BILAN PHOSPHOCALCIQUE & RÉNAL
+Patiente : Mme MERCIER Claire | Née le : 14/03/1981 (45 ans) | Sexe : F
+INS : 2 81 03 75 111 042 18 | Réf. dossier : CB-2026-0502-9014 | Prescripteur : Dr C. DUMONT (Rhumatologie) · Prélevé le : 02/05/2026
+RÉSULTATS D'EXAMENS
+ANALYSE / BIOMARQUEUR RÉSULTAT UNITÉ VALEURS DE RÉF.
+Calcémie totale corrigée 2,35 mmol/L 2,20 - 2,55
+Phosphorémie 1,08 mmol/L 0,80 - 1,45
+Albuminémie 42,0 g/L 38,0 - 50,0
+Parathormone intacte (PTH) 41 pg/mL 15 - 65
+25-OH Vitamine D (D2+D3) 19 * ng/mL 30 - 60
+Créatininémie / DFG (CKD-EPI) 96 mL/min > 90 (Créat : 66 µmol/L)
+CONCLUSION BIOLOGIQUE
+Absence d'hyperparathyroïdie primaire ou d'insuffisance rénale. Insuffisance en 25-OH Vitamine D (19
+ng/mL) à corriger par cholécalciférol avant mise sous bisphosphonates.
+Dr Marc DELANNOY, Biologiste médical
+RPPS : 10001482930 — Validation biologique finale
+Document médical synthétique (patient fictif — Alan x Qovery x AWS AI Health Hack #2)

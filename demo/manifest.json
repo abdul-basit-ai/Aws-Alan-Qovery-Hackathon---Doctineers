@@ -1,0 +1,217 @@
+{
+  "patient": {
+    "full_name": "Claire MERCIER",
+    "birth_date": "1981-03-14",
+    "age_in_2026": 45,
+    "sex": "F"
+  },
+  "total_pdfs": 20,
+  "guidelines_covered": [
+    {
+      "id": "has_osteoporose_dxa_paqk007",
+      "authority": "HAS / Assurance Maladie (CCAM PAQK007) & GRIO-SFR",
+      "signal_docs": [
+        7,
+        10
+      ],
+      "outcome_doc": 15,
+      "outcome": "POSITIVE — Osteoporosis confirmed (Lumbar L1-L4 T-score = -2.7 DS <= -2.5 DS)"
+    },
+    {
+      "id": "easl_2024_masld_fib4",
+      "authority": "EASL-EASD-EASO 2024 MASLD Clinical Practice Guidelines",
+      "t2d_docs": [
+        7,
+        9,
+        10
+      ],
+      "lab_part1_enzymes_doc": 18,
+      "lab_part2_platelets_doc": 19,
+      "computed_fib4": 1.69,
+      "outcome_doc": 20,
+      "outcome": "NEGATIVE / REASSURING — FibroScan = 4.8 kPa (< 8.0 kPa, F0-F1), no liver disease"
+    }
+  ],
+  "documents": [
+    {
+      "num": 1,
+      "filename": "01_2019-09-12_Consult_Cardiologie_Certificat_Sport.pdf",
+      "iso_date": "2019-09-12",
+      "patient_age": "38 ans",
+      "category": "random_medical_doc",
+      "relevance": "noise",
+      "relevance_notes": "Pre-2023 distractor: Routine cardiology ECG & echo for running club sport certificate (completely normal)."
+    },
+    {
+      "num": 2,
+      "filename": "02_2020-11-24_Labo_Biogroup_RTPCR_Covid19.pdf",
+      "iso_date": "2020-11-24",
+      "patient_age": "39 ans",
+      "category": "lab",
+      "relevance": "noise",
+      "relevance_notes": "Pre-2023 distractor lab: Negative nasopharyngeal SARS-CoV-2 RT-PCR swab."
+    },
+    {
+      "num": 3,
+      "filename": "03_2021-07-09_Imagerie_Echographie_Abdominale.pdf",
+      "iso_date": "2021-07-09",
+      "patient_age": "40 ans",
+      "category": "imagerie_cr",
+      "relevance": "noise",
+      "relevance_notes": "Pre-2023 distractor imaging: Normal abdominal ultrasound in 2021 for transient spasmodic pain (normal liver/gallbladder/kidneys)."
+    },
+    {
+      "num": 4,
+      "filename": "04_2022-03-28_CR_Urgences_Plaie_Superficielle_Doigt.pdf",
+      "iso_date": "2022-03-28",
+      "patient_age": "41 ans",
+      "category": "hospitalization_cr",
+      "relevance": "noise",
+      "relevance_notes": "Pre-2023 distractor ER visit: Superficial kitchen knife cut on left index finger (3 skin sutures, no tendon/bone injury; finger trauma is also excluded from osteoporotic fractures)."
+    },
+    {
+      "num": 5,
+      "filename": "05_2023-05-18_Consult_Dermatologie_Naevus.pdf",
+      "iso_date": "2023-05-18",
+      "patient_age": "42 ans",
+      "category": "random_medical_doc",
+      "relevance": "noise",
+      "relevance_notes": "Distractor consult: Benign dermatology mole screening."
+    },
+    {
+      "num": 6,
+      "filename": "06_2023-11-09_Labo_Cerballiance_TSH_Fer.pdf",
+      "iso_date": "2023-11-09",
+      "patient_age": "42 ans",
+      "category": "lab",
+      "relevance": "noise",
+      "relevance_notes": "Distractor lab: Fatigue check (normal TSH, ferritin, B12; no liver enzymes or platelets)."
+    },
+    {
+      "num": 7,
+      "filename": "07_2024-02-14_CR_Urgences_Orthopedie_Fracture_Poignet.pdf",
+      "iso_date": "2024-02-14",
+      "patient_age": "42 ans",
+      "category": "hospitalization_cr",
+      "relevance": "signal_osteo_and_t2d",
+      "relevance_notes": "USEFUL: (1) Low-trauma peripheral fracture (Pouteau-Colles distal radius after slip from standing height = HAS PAQK007 osteoporosis screening criterion), (2) Mentions Type 2 Diabetes on Metformin 1000 mg x2/d. No DXA ordered at discharge."
+    },
+    {
+      "num": 8,
+      "filename": "08_2024-06-03_Imagerie_IRM_Genou_Droit.pdf",
+      "iso_date": "2024-06-03",
+      "patient_age": "43 ans",
+      "category": "imagerie_cr",
+      "relevance": "noise",
+      "relevance_notes": "Distractor imaging: Knee MRI for mechanical jogging pain (mild grade I patellar chondropathy)."
+    },
+    {
+      "num": 9,
+      "filename": "09_2024-10-22_Consult_Ophtalmologie_FO.pdf",
+      "iso_date": "2024-10-22",
+      "patient_age": "43 ans",
+      "category": "random_medical_doc",
+      "relevance": "signal_t2d",
+      "relevance_notes": "USEFUL FOR LIVER GUIDELINE: Routine ophthalmology fundus screening letter confirming Type 2 Diabetes (HbA1c 6.7%, Metformin 1000 mg x2/d)."
+    },
+    {
+      "num": 10,
+      "filename": "10_2025-01-19_CR_Hospit_Pneumologie_Corticotherapie.pdf",
+      "iso_date": "2025-01-19",
+      "patient_age": "43 ans",
+      "category": "hospitalization_cr",
+      "relevance": "signal_osteo_and_t2d",
+      "relevance_notes": "USEFUL: (1) Prescribes oral Prednisone 20->15->10 mg/d for 4 consecutive months (>= 7.5 mg/d for >= 3m = HAS PAQK007 DXA indication), (2) Confirms T2D on Metformin + maternal hip fracture at 72. Still no DXA prescribed at discharge."
+    },
+    {
+      "num": 11,
+      "filename": "11_2025-04-11_Consult_Gynecologie_HPV.pdf",
+      "iso_date": "2025-04-11",
+      "patient_age": "44 ans",
+      "category": "random_medical_doc",
+      "relevance": "noise",
+      "relevance_notes": "Distractor consult: Negative HPV screening; confirms regular cycles / non-menopausal status."
+    },
+    {
+      "num": 12,
+      "filename": "12_2025-07-04_Labo_Biogroup_ECBU_Cystite.pdf",
+      "iso_date": "2025-07-04",
+      "patient_age": "44 ans",
+      "category": "lab",
+      "relevance": "noise",
+      "relevance_notes": "Distractor lab: Urine microbiology culture (E. coli simple cystitis); no blood panel."
+    },
+    {
+      "num": 13,
+      "filename": "13_2025-11-15_Imagerie_Radio_Thorax_TDM_Sinus.pdf",
+      "iso_date": "2025-11-15",
+      "patient_age": "44 ans",
+      "category": "imagerie_cr",
+      "relevance": "noise",
+      "relevance_notes": "Distractor thoracic/sinus imaging (confirms completion & weaning of the 4-month oral steroid course in May 2025)."
+    },
+    {
+      "num": 14,
+      "filename": "14_2026-02-06_Consult_ORL_Audiometrie.pdf",
+      "iso_date": "2026-02-06",
+      "patient_age": "44 ans",
+      "category": "random_medical_doc",
+      "relevance": "noise",
+      "relevance_notes": "Distractor ORL audiometry consult."
+    },
+    {
+      "num": 15,
+      "filename": "15_2026-04-10_Imagerie_Osteodensitometrie_DXA_Positive.pdf",
+      "iso_date": "2026-04-10",
+      "patient_age": "45 ans",
+      "category": "imagerie_cr",
+      "relevance": "outcome_osteo_positive",
+      "relevance_notes": "OUTCOME #1 (OSTEOPOROSIS POSITIVE): At age 45, DXA ordered because she met HAS PAQK007 criteria (Doc 07 wrist fracture + Doc 10 4m oral Prednisone). Result: POSITIVE for lumbar osteoporosis (T-score L1-L4 = -2.7 DS <= -2.5 DS)."
+    },
+    {
+      "num": 16,
+      "filename": "16_2026-05-02_Labo_Cerballiance_Phosphocalcique.pdf",
+      "iso_date": "2026-05-02",
+      "patient_age": "45 ans",
+      "category": "lab",
+      "relevance": "noise",
+      "relevance_notes": "Post-DXA calcium/vitamin D/renal workup (Vitamin D insufficiency = 19 ng/mL, normal calcium/PTH/creatinine; NO ASAT/ALAT/Plaquettes)."
+    },
+    {
+      "num": 17,
+      "filename": "17_2026-06-19_Consult_Dentaire_Pre_Bisphosphonate.pdf",
+      "iso_date": "2026-06-19",
+      "patient_age": "45 ans",
+      "category": "random_medical_doc",
+      "relevance": "noise",
+      "relevance_notes": "Distractor dental clearance letter + panoramic X-ray prior to starting alendronate."
+    },
+    {
+      "num": 18,
+      "filename": "18_2026-07-02_Labo_Biogroup_Biochimie_ASAT_ALAT.pdf",
+      "iso_date": "2026-07-02",
+      "patient_age": "45 ans",
+      "category": "lab",
+      "relevance": "signal_fib4_part1_enzymes",
+      "relevance_notes": "USEFUL (FIB-4 LAB 1/2 — ENZYMES ONLY): Biochemistry tube (ASAT = 44 U/L, ALAT = 36 U/L, HbA1c = 6.8%, Vit D = 37 ng/mL). NO Platelets / NO NFS on this PDF -> cannot compute FIB-4 yet!"
+    },
+    {
+      "num": 19,
+      "filename": "19_2026-07-21_Labo_Cerballiance_NFS_Plaquettes.pdf",
+      "iso_date": "2026-07-21",
+      "patient_age": "45 ans",
+      "category": "lab",
+      "relevance": "signal_fib4_part2_platelets_trigger",
+      "relevance_notes": "USEFUL (FIB-4 LAB 2/2 — PLATELETS -> TRIGGERS FIBROSCAN!): Hematology CBC panel 19 days later: Plaquettes = 195 G/L (normal!). NO ASAT/ALAT on this PDF. Combining T2D (Docs 07/09/10) + ASAT/ALAT (Doc 18) + Plaquettes (Doc 19) + Age 45 -> FIB-4 = (45 x 44) / (195 x sqrt(36)) = 1.69 >= 1.30 (EASL 2024)!"
+    },
+    {
+      "num": 20,
+      "filename": "20_2026-09-03_Imagerie_FibroScan_Normal_Negatif.pdf",
+      "iso_date": "2026-09-03",
+      "patient_age": "45 ans",
+      "category": "imagerie_cr",
+      "relevance": "outcome_liver_negative",
+      "relevance_notes": "OUTCOME #2 (LIVER DISEASE NEGATIVE / RULED OUT!): FibroScan ordered after cross-PDF FIB-4 = 1.69 (>= 1.30) on Type 2 Diabetes background. Median liver stiffness = 4.8 kPa (< 8.0 kPa EASL 2024 rule-out cutoff) -> F0-F1, NO liver disease!"
+    }
+  ]
+}

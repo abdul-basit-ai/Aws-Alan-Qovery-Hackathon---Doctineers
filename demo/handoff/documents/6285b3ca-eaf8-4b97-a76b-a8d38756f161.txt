@@ -1,0 +1,23 @@
+[Page 1]
+LABORATOIRE BIOGROUP — PARIS PARMENTIER Date : 02/07/2026
+Biogroup LCD · 48 Avenue de la République, 75011 Paris · Biochimie Générale
+COMPTE-RENDU D'ANALYSES — SUIVI BIOCHIMIQUE, GLYCÉMIQUE & HÉPATIQUE
+Patiente : Mme MERCIER Claire | Née le : 14/03/1981 (45 ans) | Sexe : F
+INS : 2 81 03 75 111 042 18 | Réf. dossier : BG-2026-0702-5840 | Prescripteur : Dr L. VASSEUR (MG) · Prélevé le : 02/07/2026
+RÉSULTATS D'EXAMENS
+ANALYSE / BIOMARQUEUR RÉSULTAT UNITÉ VALEURS DE RÉF.
+Glycémie à jeun 7,1 * mmol/L 3,9 - 5,8
+Hémoglobine glyquée (HbA1c) 6,8 * % 4,0 - 6,0
+ASAT (TGO) 44 * U/L < 35
+ALAT (TGP) 36 U/L < 45
+Gamma-GT (GGT) 41 U/L < 55
+Phosphatases alcalines (PAL) 78 U/L 35 - 105
+Bilirubine totale 11 µmol/L < 21
+25-OH Vitamine D (contrôle) 37 ng/mL 30 - 60
+NOTE DU BIOLOGISTE
+Normalisation du taux de 25-OH Vitamine D après supplémentation. Équilibre glycémique stable (HbA1c 6,8
+%). Discrète élévation isolée des ASAT à 44 U/L avec ALAT, GGT, PAL et bilirubine dans les valeurs
+usuelles (tube EDTA pour hémogramme non prescrit sur cette ordonnance).
+Dr Sophie TESSIER, Biologiste médical
+RPPS : 10100219488 — Laboratoire Biogroup
+Document médical synthétique (patient fictif — Alan x Qovery x AWS AI Health Hack #2)

@@ -1,0 +1,16 @@
+[Page 1]
+LABORATOIRE BIOGROUP — PARIS PARMENTIER Date : 24/11/2020
+Biogroup LCD · 48 Avenue de la République, 75011 Paris · Virologie Moléculaire
+COMPTE-RENDU DE VIROLOGIE — RT-PCR SARS-COV-2
+Patiente : Mme MERCIER Claire | Née le : 14/03/1981 (39 ans) | Sexe : F
+INS : 2 81 03 75 111 042 18 | Réf. dossier : BG-2020-1124-1098 | Indication : Cas contact professionnel · Prélevé le : 24/11/2020
+RÉSULTATS D'EXAMENS
+ANALYSE / BIOMARQUEUR RÉSULTAT UNITÉ VALEURS DE RÉF.
+Recherche ARN SARS-CoV-2 (RT-PCR) NÉGATIF Négatif
+Cibles virales amplifiées (Gènes E / RdRP) Non détecté Non détecté
+Contrôle cellulaire interne humain Conforme Conforme
+INTERPRÉTATION VIROLOGIQUE
+Absence de détection du génome viral du SARS-CoV-2 sur l'écouvillonnage nasopharyngé réalisé ce jour.
+Dr Sophie TESSIER, Biologiste médical
+RPPS : 10100219488 — Laboratoire Biogroup
+Document médical synthétique (patient fictif — Alan x Qovery x AWS AI Health Hack #2)

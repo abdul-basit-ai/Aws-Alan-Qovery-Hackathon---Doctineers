@@ -9,6 +9,7 @@ data/
 tmp/
 output/
 *.pdf
+!demo/pdfs/*.pdf
 *.db
 *.sqlite*
 .aws/

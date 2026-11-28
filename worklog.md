@@ -6,6 +6,8 @@ Build the patient account experience around the reusable extraction pipeline and
 
 ## Current instructions
 
+- User requests minimal test runs to save time. Existing targeted checks have passed; finish only deployment persistence verification and documentation, with no repeated full suite.
+
 - During deployment user requested one-button removal of all account PDFs. Add confirmed Delete all documents in Documents/Profile, remove original PDFs plus derived results and answers, preserve account/manual profile, and include it in this deployment. Never invoke it against the user account during development.
 
 - User explicitly requested deployment on Qovery. Execute the previously prepared team-Doctineers/Firstbuild/mo-api plan, using the existing AWS Paris cluster and current main. This supersedes the earlier preparation-only boundary. No unrelated service or branch changes.
@@ -89,10 +91,10 @@ Build the patient account experience around the reusable extraction pipeline and
 - [x] Select and inspect the Git remote; repository is empty and the connected GitHub account has write access.
 - [x] Publish the checked application source to the selected repository.
 - [x] Verify authenticated Qovery access and identify team-Doctineers / Firstbuild / Hackathon Cluster 1 in eu-west-3.
-- [ ] Deploy the prepared service in Firstbuild after review of the concrete production plan; verify repository integration, secrets, volume permissions and health checks.
+- [x] Deploy the prepared service in Firstbuild; repository clone, secrets, volume permissions and public health checks verified.
 - [ ] Complete Challenge 01 with deployed app and environment links, Challenge 02 with public Claude feature and service links, and Challenge 03 with a PR and working preview environment.
 - [ ] Submit the three challenge evidence sets and the main Devpost project before 18:00 Paris; verify submission status.
-- [ ] Build and run the container where Docker is available. Browser verification is complete.
+- [x] Build and run the container on the Qovery builder and AWS cluster. Public browser verification passed.
 - [ ] Connect the team's guideline matching component to the completed extraction artifacts; clinical review authorization is a later component.
 - [x] Implement patient-level prevention check (DXA and FIB-4 rules, Mo questions, saved answers, recomputation, UI panel) with tests.
 - [x] Validate the prevention rules against the 20 committed demo PDFs: FIB-4 1.69 from docs 18 and 19, FibroScan completed by doc 20, DXA osteoporosis T-score -2.7 from doc 15.
@@ -212,3 +214,8 @@ Build the patient account experience around the reusable extraction pipeline and
 - Delete-all backend/UI lanes completed.13browser tests and11targeted account/reset tests pass using isolated stores/intercepted fixtures. Bulk deletion retains account/manualprofile, removes actualPDFfiles, clearsanswers/results, protects stale writes and retries interrupted physical deletion. Root is running ingestion/journey compatibility before source publication and cloud build.
 
 - Firstcloud build6300ebe passedGit/credential checks but DockerHub rejected the Python base-image manifest with429TooManyRequests. Verified Docker official Python3.12-slim mirror on publicECR returns200 and pinned its manifest digest5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016. Updated the session-created Dockerfile to that mirror; first corrective retry follows. No application dependency/code change is needed.
+
+- Published and deployed61f4bbc after the publicECR correction; Qovery reports DEPLOYED. PublicHTTPS signup/session/CSRF, profile, fresh upload/extraction, original byte retrieval and dashboard passed. Two synthetic verification PDFs are retained only in a dedicated test account for one controlled restart/persistence check; real user data remains untouched. Delete-all implementation passed34 targeted checks before publication; no additional full-suite runs are planned.
+
+- Deployment finished at https://z85bc093c-z71d7918a-gtw.z3bfa4a28.rustrocks.me. Controlled restart succeeded and preserved the synthetic account/session, manual profile, two PDFs and extractions. Public-browser cancel/confirm bulk deletion and logout passed; only synthetic test PDFs were removed. Deployed worker Claude endpoint returned HTTP200, READY, claude-sonnet. An initial incorrect /chat route returned405 without invoking the model; the correct route is /api/v1/agent/chat.
+- Final documentation and teammate archive refreshed without application changes or repeated test suites. Auto-deploy and PR previews remain disabled; the deployed application code is61f4bbc, while the final documentation commit is newer. Challenge submissions, jury-facing Claude demonstration and PR preview evidence remain outstanding.

@@ -1,15 +1,17 @@
-# Mo preventive intelligence
+# Mo - Proactive Prevention Care Agent
 
 A patient account application for PDF extraction and preventive-health decision support. Python/FastAPI serves the interface, isolated account workspaces and the team's prevention rules, with SQLite and private PDFs under one persistent data directory.
 
 Team repository: [Aws-Alan-Qovery-Hackathon---Doctineers](https://github.com/abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers).
+
+Live app: [Open Mo](https://z85bc093c-z71d7918a-gtw.z3bfa4a28.rustrocks.me). Create an account, then upload your documents.
 
 ## Ready in this foundation
 
 - Username/password signup and login, expiring HttpOnly sessions, CSRF protection and isolated account document stores.
 - Dashboard, Documents and Profile tabs: editable demographics, sourced profile suggestions and original PDF previews.
 - A dashboard using all the patient's documents, with severity/status labels, linked PDF evidence and expandable criteria, quotes and guideline citations.
-- PDF intake, authenticated original-file retrieval and document deletion.
+- PDF intake, authenticated original-file retrieval, individual deletion and a confirmed Delete all documents action in Documents and Profile. Bulk deletion removes PDFs and derived data while preserving your account and manually entered profile.
 - Local PDF extraction with complete page text, layout, tables, narrative sections and evidence-linked measurements, plus validated external extraction submissions.
 - Recursive, repeatable batch ingestion and full JSON/text exports with a dated patient timeline.
 - Guideline-matching submissions with evidence and mandatory pending review for critical recommendations.

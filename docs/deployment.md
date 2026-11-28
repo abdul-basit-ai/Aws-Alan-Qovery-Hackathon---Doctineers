@@ -1,4 +1,4 @@
-# Deployment preparation
+# Deployment
 
 This foundation runs the FastAPI API and agent UI in one container. It stores SQLite and uploaded PDFs under `DATA_DIR`. The current design requires one Uvicorn worker, one running replica and a persistent block volume. Extraction workers and guideline matching integrate through the authenticated API in [integration-contract.md](integration-contract.md).
 
@@ -7,10 +7,18 @@ This foundation runs the FastAPI API and agent UI in one container. It stores SQ
 - Qovery CLI is installed and authenticated in the approved host execution context. The earlier restricted-context unauthenticated result is superseded.
 - The selected organization is `ce33faa5-2aec-4d8b-b828-a0db95a02e78`.
 - CLI network connections are blocked in the restricted sandbox; approved host execution has verified read-only Qovery API access.
-- Docker and AWS CLI were not found on PATH. A container build has not been run.
+- Docker and AWS CLI were not found locally. The container built successfully on Qovery and runs on the AWS Paris cluster.
 - The user supplied the hackathon gateway URL and separate coding/application keys. Application configuration uses only the application key. A live request through the local chat API passed with HTTP 200 and an exact READY response from claude-sonnet after approved execution outside the network-restricted sandbox.
 - The initial application commit `5c3f2f9` was published to `main` in `abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers`. Read-only discovery verified the team-Doctineers project, empty Firstbuild production environment and deployed Hackathon Cluster 1 in eu-west-3; see [hackathon-checklist.md](hackathon-checklist.md) for resource IDs and challenge acceptance criteria.
-- No cloud resources, cloud secrets, authentication sessions or deployments were created. The application key is kept only in the ignored local environment file.
+- Created `mo-api` (`39f3061b-32fe-4a55-a519-c3d1e68a4dc6`) in Firstbuild with persistent storage, production settings and gateway secret aliases. The first build hit Docker Hub rate limiting; the retry uses the verified Docker official Python image on public ECR. Commit `61f4bbc194cdad29aec3437cb72109e930c75d49` is DEPLOYED. Public signup, extraction, original PDF retrieval and dashboard workflows pass.
+
+## Live service
+
+[Open Mo](https://z85bc093c-z71d7918a-gtw.z3bfa4a28.rustrocks.me) or [open Firstbuild in Qovery](https://console.qovery.com/organization/ce33faa5-2aec-4d8b-b828-a0db95a02e78/project/a22c13c8-2df0-4266-9f70-1ba57b3e75ae/environment/85bc093c-7fc1-4f65-aad7-0bbf27655ff5/general). New accounts start empty. Documents and Profile both offer confirmed removal of all PDFs and derived results, retaining the account and manually entered profile.
+
+A controlled service restart preserved the synthetic account session, manual demographics, two original PDFs and their extractions. The public browser then verified cancel and confirm for Delete all documents, preserving the manual profile and removing only the test PDFs. Signup, CSRF enforcement and logout also passed.
+
+Deployment is manual: automatic deployment and PR previews are disabled. Git cloning succeeded, but GitHub webhook/PR integration has not been verified. Documentation-only updates after the deployed code commit do not trigger a rebuild.
 
 ## Local start
 
@@ -41,15 +49,15 @@ Complete `.env` before running the Compose commands. The named `mo-data` volume 
 
 The Docker build context is an allowlist of application Python and web assets plus requirements. It excludes PDFs, `.env`, AWS files, databases, output artifacts, tests and local tool directories. No credentials are baked into the image.
 
-## Proposed Qovery target
+## Configured Qovery target
 
-These are preparation settings to apply after the target cluster and Git repository are available. This document is not a Qovery repository manifest.
+These settings are configured on the existing Qovery service through the CLI/API. The repository does not use a Qovery manifest.
 
 | Setting | Value |
 | --- | --- |
 | Organization | `ce33faa5-2aec-4d8b-b828-a0db95a02e78` |
 | Cloud | Hackathon Cluster 1 on AWS, eu-west-3, DEPLOYED |
-| Project / environment | team-Doctineers / Firstbuild (existing empty PRODUCTION environment) |
+| Project / environment | team-Doctineers / Firstbuild (PRODUCTION) |
 | Application | `mo-api` |
 | Source | `https://github.com/abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers`, branch `main` |
 | Build | Dockerfile at repository root, root build context |
@@ -67,7 +75,7 @@ These are preparation settings to apply after the target cluster and Git reposit
 
 Qovery persistent volumes cannot be shared between replicas. Verify volume ownership and readiness before accepting uploads; image directory ownership does not guarantee mounted-volume ownership. Keep one active writer during rollouts. If the target cannot satisfy this, resolve storage configuration before deployment. The settings above follow the [application configuration](https://www.qovery.com/docs/configuration/application) and [health check documentation](https://www.qovery.com/docs/configuration/service-health-checks).
 
-The `Recreate` strategy terminates the old process before replacing it, so deployment has a brief interruption. The Bedrock adapter uses one bounded inference attempt with a 5-second connection timeout and a 40-second read timeout, without automatic retries. Provider failures are surfaced to the caller. No gateway timeout change is planned for this phase. See [service advanced settings](https://www.qovery.com/docs/configuration/service-advanced-settings).
+The `Recreate` strategy terminates the old process before replacing it, so deployment has a brief interruption. The Bedrock adapter uses one bounded inference attempt with a 5-second connection timeout and a 40-second read timeout, without automatic retries. Provider failures are surfaced to the caller. Qovery request/read timeouts are set to 120 seconds for extraction and bounded model calls. See [service advanced settings](https://www.qovery.com/docs/configuration/service-advanced-settings).
 
 ## Service variables and secrets
 
@@ -88,9 +96,9 @@ The `Recreate` strategy terminates the old process before replacing it, so deplo
 
 The application uses an explicit provider selection and never silently switches providers. `LLM_PROVIDER=gateway` calls `/v1/messages` under `GATEWAY_BASE_URL` using `Authorization: Bearer`, `anthropic-version: 2023-06-01` and the configured model alias. The provider uses a bounded response budget of 1,200 tokens. Gateway mode does not require AWS credentials or boto3 at application runtime; the gateway is responsible for its own upstream model access.
 
-The Messages route and `claude-sonnet` model alias have been verified against the live gateway through the local app. Repeat this check from the deployed service. The setup's `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_MODEL` are coding-tool settings, not this application's configuration names. Use the separate application key for `GATEWAY_API_KEY`; no Codex-specific configuration is needed for the app.
+The Messages route and `claude-sonnet` model alias have been verified through both local and deployed apps. The deployed `POST /api/v1/agent/chat` returned HTTP 200 with READY using only the application key. The setup's `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_MODEL` are coding-tool settings, not this application's configuration names. Use the separate application key for `GATEWAY_API_KEY`; no Codex-specific configuration is needed for the app.
 
-Store `GATEWAY_API_KEY` as a Qovery service secret when deploying. Keep `APP_API_TOKEN` separate: that token protects the app's own API and is the one entered in the UI. The gateway key is never sent to the browser. Confirm network reachability and a minimal non-patient prompt before claiming the model connection works.
+Store `GATEWAY_API_KEY` as a Qovery service secret when deploying. Keep `APP_API_TOKEN` separate: it protects the legacy worker API. Patient UI users sign up and log in with their own credentials. The gateway key is never sent to the browser. Confirm network reachability and a minimal non-patient prompt before claiming the model connection works.
 
 ## Optional direct AWS credentials
 
@@ -131,4 +139,12 @@ Check the organization Blueprint catalog before provisioning any additional stor
 
 The patient UI now uses username/password accounts with HttpOnly session cookies and account-isolated stores under DATA_DIR/accounts. Keep the entire DATA_DIR volume persistent, including accounts.sqlite3. Serve HTTPS and preserve the external Host header at the ingress; production origin verification expects HTTPS on that host without trusting arbitrary forwarded headers. APP_API_TOKEN still protects the separate legacy worker workspace and is required in production. New patient accounts do not inherit legacy documents. Clinical review approval roles, password recovery and broader production identity administration remain outside this prototype.
 
-Verify signup/login/logout from the public HTTPS origin, upload and preview a synthetic PDF, and confirm a second account cannot read it. The jury can create an account; do not expose the worker token or gateway key in the patient UI. The combined recommendation dashboard uses the integrated rules; the Claude API feature still needs its own deployed verification for the gateway challenge.
+Verify signup/login/logout from the public HTTPS origin, upload and preview a synthetic PDF, and confirm a second account cannot read it. The jury can create an account; do not expose the worker token or gateway key in the patient UI. The combined recommendation dashboard uses the integrated rules; the separate worker Claude API returned a real model response in the deployed environment. A patient-facing Claude interaction and jury demonstration are still outstanding for the gateway challenge.
+
+## Initial cloud build
+
+The Dockerfile uses the [Docker official Python image on public ECR](https://gallery.ecr.aws/docker/library/python), pinned by digest, because the shared builder encountered Docker Hub HTTP 429 rate limiting. The application runs as UID/GID 10001. Qovery keeps the root filesystem writable for multipart temporary files; persistent accounts and documents live only under `/data`.
+
+Environment `HACKATHON_AI_BASE_URL` and secret `HACKATHON_AI_KEY` feed the service aliases `GATEWAY_BASE_URL` and `GATEWAY_API_KEY`. The independent service secret `APP_API_TOKEN` protects worker routes. Secrets were supplied through stdin and never committed or printed.
+
+For local browser account testing, use `scripts/run_local.py` with development settings. Compose forces production cookie/origin checks, so patient browser flows require HTTPS termination when using that configuration.

@@ -11,11 +11,11 @@ Thryve is excluded at the user's request. It is optional and is not one of the t
 | Organization | `ce33faa5-2aec-4d8b-b828-a0db95a02e78` |
 | Team project | `team-Doctineers`, ID `a22c13c8-2df0-4266-9f70-1ba57b3e75ae` |
 | Environment | `Firstbuild`, ID `85bc093c-7fc1-4f65-aad7-0bbf27655ff5`, mode `PRODUCTION` |
-| Environment contents | No applications, containers or databases; never deployed |
+| Environment contents | `mo-api` DEPLOYED, application ID `39f3061b-32fe-4a55-a519-c3d1e68a4dc6` |
 | AWS cluster | `Hackathon Cluster 1`, ID `3bfa4a28-1a52-43f3-8e9e-be96c027ec0d` |
 | Region / cluster state | `eu-west-3` / `DEPLOYED` |
 | Git source | `abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers`, `main` |
-| Local verification | 75 tests passed including 25 browser workflows, confirmed extraction reset and fresh renamed uploads of all 20 synthetic PDFs. Teammate source PDFs and handoff exports are included under demo/. Existing live data is preserved. Live gateway chat previously returned HTTP 200 and READY with claude-sonnet |
+| Local verification | Current delete-all validation passed 13 browser workflows and 21 targeted account/reset/ingestion/journey tests; earlier full parser verification covered all 20 synthetic PDFs. Teammate source PDFs and handoff exports are included under demo/. Existing live data is preserved. Live gateway chat previously returned HTTP 200 and READY with claude-sonnet |
 | Integrated source | Extraction and UI improvements from [PR #1](https://github.com/abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers/pull/1) are integrated into `main` at the user's request |
 
 The CLI is authenticated in the approved host execution context. The earlier unauthenticated result came from the restricted execution context and is superseded. No custom organization skill preset applies. The infrastructure Blueprint catalog was inspected; no separate managed database or bucket is needed for the current single-instance SQLite design.
@@ -32,21 +32,25 @@ The CLI is authenticated in the approved host execution context. The earlier una
 - Verify Qovery's Git-provider access to this repository. Connected GitHub access in the coding tool does not establish Qovery's GitHub authorization.
 - Build, deploy, watch readiness, and exercise upload, document persistence and Claude from the public URL.
 
-This is a prepared plan; no service or deployment has been created. Firstbuild is production, so review this concrete plan before executing production changes. Local extraction and the improved upload workspace are integrated into main. Guideline integration remains pending.
+The user authorized deployment of this prepared plan. The service is deployed from application commit `61f4bbc`. Public account, upload/extraction, original PDF and recommendation workflows pass. Automatic deployment and PR previews remain disabled. Patient accounts, extraction, bulk deletion and teammate DXA/FIB-4 prevention rules are integrated into main. Additional guideline matching remains a team integration point.
+
+Environment evidence: [Firstbuild Console](https://console.qovery.com/organization/ce33faa5-2aec-4d8b-b828-a0db95a02e78/project/a22c13c8-2df0-4266-9f70-1ba57b3e75ae/environment/85bc093c-7fc1-4f65-aad7-0bbf27655ff5/general).
 
 ## Challenge 01: Live on Qovery
 
 - [x] Publish application source with Dockerfile.
 - [x] Identify the team's ready AWS cluster and production environment.
-- [ ] Create and successfully deploy the application in the team project.
-- [ ] Confirm the public app URL works and will remain available at 18:00.
+- [x] Create and successfully deploy the application in the team project.
+- [x] Verify the [public app URL](https://z85bc093c-z71d7918a-gtw.z3bfa4a28.rustrocks.me) works.
+- [ ] Keep the deployment available and recheck it before the 18:00 judging deadline.
 - [ ] Submit the Qovery environment Console link and public app URL in team space.
 
 ## Challenge 02: Claude in production
 
 - [x] Implement gateway-based Claude feature and verify it locally using the application key.
-- [ ] Configure gateway variables and application-key secret on the Qovery service.
-- [ ] Exercise the feature from the public deployed app and verify a real successful model response.
+- [x] Configure gateway variables and application-key secret on the Qovery service.
+- [x] Verify a real model response from the deployed worker API: `POST /api/v1/agent/chat` returned HTTP 200, READY, model `claude-sonnet`.
+- [ ] Provide a jury-accessible Claude feature demonstration; the patient UI currently uses the deterministic prevention rules.
 - [ ] Submit the Qovery service Console link and public feature URL in team space.
 - [ ] Demonstrate the feature to the jury. Local inference alone does not complete this challenge.
 

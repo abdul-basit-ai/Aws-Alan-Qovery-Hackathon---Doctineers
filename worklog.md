@@ -6,6 +6,8 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 
 ## Current instructions
 
+- User explicitly requests Qovery deployment of the initial-PDF fix. Deploy published6f0a1f1 on the existing mo-api, preserve storage/secrets and verify public readiness/assets. Reuse focused local functional checks; no sample-PDF uploads.
+
 - User reports initial recommendation PDFs are not visible to doctors. Diagnose and fix initial-evidence delivery/display; source PDFs must be available immediately and follow-up requests only add extra reports. Preserve anonymization and patient originals. No new deployment request yet.
 
 - User explicitly requested retrying deployment of the compact formatting correction. Qovery management recovered; deploy published e008afc and verify public readiness/assets without repeating functional suites or uploading sample PDFs.
@@ -94,6 +96,8 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 - Prevention rules: Juliette's session owns app/prevention.py, tests/test_prevention.py, the assessment endpoints/answers table and the Prevention check panel (web/index.html, web/app.js, web/styles.css additions). Merged from feat/prevention-rules as 06aaefa on renewed explicit authorization; clinical logic is preserved in the patient redesign.
 
 ## Unfinished work
+
+- [x] Deploy and verify6f0a1f1 initial doctor-PDF fix on Qovery.
 
 - [x] Diagnose and correct missing initial doctor PDF visibility without requiring a follow-up request.
 
@@ -325,3 +329,7 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 
 - Fixed answer-only DXA initial context:3focused backend checks passed (initial same-group attachments, unrelated-identity denial, masked PDFs/original preservation, retained baseline/history/deletion and legacy fingerprint);1targeted browser case passed for context/compatibility links, safe filenames and truthful empty states. Root actual-browser reproduction of PDF18 + menopauseyes + parenthipyes shows Case PDFs(1) immediately to both doctors, no request, no fabricated citations. Anonymous PDF bytes and viewerroute pass; native headless PDF painting was not established.
 - Initial reports remain attached to claimed cases and resolver history after newer direct citations appear. Additive context fields are excluded from unchanged recommendation version fingerprints; DXA wording no longer labels answers as document findings. Preserve compact layout and existing clinical thresholds. Publish to main and restart only the verified local launcher; Qovery remains on e008afc until a deployment request.
+
+- Initial-PDF deployment started from clean publishedmain6f0a1f1. Existing mo-api/e008afc was healthyDEPLOYED and automatic deployment remainsfalse. Using the existing Qovery-deploy workflow and approved target; native Windows tracking unsupported. No settings or resource changes.
+
+- Qovery initial-PDF release succeeded: exact6f0a1f1DEPLOYED, build15s/application48s/router17s. Read-only public readiness, protected review/follow-up routes and exact HTML/JS/CSS/Alan-logo checks pass. Existing local DXA scenario verification stands; no repeated suites, uploaded samples, live data changes or configuration changes. Doctor inbox refresh now uses same-patient initial context attachments. Future deployments require a new request.

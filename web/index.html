@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#153f36">
+  <title>Mo | Preventive intelligence</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Mo home"><span class="brand-mark">mo<span>•</span></span><span class="brand-label">Preventive intelligence</span></a>
+    <div class="top-actions"><span class="environment-label">TEAM WORKSPACE</span><button id="connection-button" class="connection-button" type="button"><span id="connection-dot" class="status-dot"></span><span id="connection-label">Connecting</span></button></div>
+  </header>
+  <div id="notice" class="notice" role="alert" hidden></div>
+  <div class="workspace">
+    <aside class="sidebar" aria-label="Medical documents">
+      <div class="section-heading"><h2>Documents</h2><span id="document-count" class="count">0</span></div>
+      <p class="muted sidebar-intro">Your evidence, in one place.</p>
+      <label id="drop-zone" class="drop-zone" for="file-input">
+        <span class="upload-icon" aria-hidden="true">↑</span>
+        <strong>Add a medical PDF</strong>
+        <span>Drop a file or browse</span>
+        <small id="upload-limit">PDF documents</small>
+        <input id="file-input" type="file" accept="application/pdf,.pdf">
+      </label>
+      <p id="upload-status" class="small muted" role="status" aria-live="polite"></p>
+      <div class="list-heading"><span>DOCUMENT LIBRARY</span><button id="refresh-button" class="text-button" type="button">Refresh</button></div>
+      <div id="document-list" class="document-list"><p class="empty-list">Connecting to your workspace…</p></div>
+      <div class="sidebar-bottom"><span class="small-mark">mo</span><div><strong>From evidence to prevention</strong><p>Start with the patient story.</p></div></div>
+    </aside>
+    <main class="main-panel">
+      <div class="page-heading"><div><p class="eyebrow">PATIENT DOCUMENT WORKSPACE</p><h1>Make the story clearer.</h1><p class="muted">Bring medical documents together. Keep every insight connected to its source.</p></div><span class="phase-label">Document intake</span></div>
+      <section class="pipeline" aria-label="Workflow status">
+        <div class="pipeline-step"><span class="step-number">01</span><div><strong>Collect</strong><span id="collect-status">Connect to begin</span></div></div>
+        <span class="pipeline-line" aria-hidden="true"></span>
+        <div class="pipeline-step"><span class="step-number">02</span><div><strong>Extract</strong><span id="extract-status">Awaiting integration</span></div></div>
+        <span class="pipeline-line" aria-hidden="true"></span>
+        <div class="pipeline-step"><span class="step-number">03</span><div><strong>Match evidence</strong><span id="match-status">Awaiting integration</span></div></div>
+      </section>
+      <section id="welcome-panel" class="welcome-card">
+        <div class="welcome-art" aria-hidden="true"><div class="paper-shape"><span></span><span></span><span></span><span></span></div><div class="art-badge">+</div><div class="art-orbit"></div></div>
+        <p class="eyebrow">A GOOD PLACE TO START</p><h2>Every document is part<br>of the bigger picture.</h2><p>Upload a lab report or medical history to prepare it for extraction. Your team’s results will appear here, with source pages and evidence.</p><button id="welcome-upload" class="primary-button" type="button">Add your first document <span aria-hidden="true">↗</span></button>
+        <div class="welcome-note"><span class="status-dot"></span>Extraction and guideline matching are awaiting integration.</div>
+      </section>
+      <section id="document-panel" hidden>
+        <div class="document-heading"><div class="document-title-group"><p class="eyebrow">SELECTED DOCUMENT</p><h2 id="document-title"></h2><p id="document-meta" class="small muted"></p></div><div class="document-actions"><button id="download-button" class="secondary-button" type="button">Download PDF</button><button id="delete-button" class="icon-button danger" aria-label="Delete selected document" type="button">Delete</button></div></div>
+        <div class="tab-bar" role="tablist" aria-label="Document results"><button id="tab-overview" class="tab active" role="tab" aria-selected="true" aria-controls="panel-overview" type="button" data-tab="overview">Overview</button><button id="tab-extraction" class="tab" role="tab" aria-selected="false" aria-controls="panel-extraction" tabindex="-1" type="button" data-tab="extraction">Extracted data</button><button id="tab-matching" class="tab" role="tab" aria-selected="false" aria-controls="panel-matching" tabindex="-1" type="button" data-tab="matching">Evidence & recommendations</button></div>
+        <div id="panel-overview" class="tab-panel" role="tabpanel" aria-labelledby="tab-overview"></div>
+        <div id="panel-extraction" class="tab-panel" role="tabpanel" aria-labelledby="tab-extraction" hidden></div>
+        <div id="panel-matching" class="tab-panel" role="tabpanel" aria-labelledby="tab-matching" hidden></div>
+      </section>
+      <footer class="workspace-footer"><span>Mo · Preventive intelligence</span><span>Evidence first. Human review where it matters.</span></footer>
+    </main>
+    <aside class="agent-panel" aria-label="Mo document assistant">
+      <div class="agent-heading"><span class="agent-avatar" aria-hidden="true">m</span><div><h2>Your document assistant</h2><span id="agent-status" class="small muted">Checking availability</span></div></div>
+      <div class="agent-context"><span class="context-label">CONTEXT</span><span id="chat-context">No document selected</span></div>
+      <div id="chat-messages" class="chat-messages" role="log" aria-live="polite" aria-label="Conversation"><div class="assistant-intro"><span class="sparkle" aria-hidden="true">✳</span><h3>A little clarity,<br>one question at a time.</h3><p>Ask Mo about an extracted document. Answers use the saved extraction when it is available.</p><p class="small">Each question is independent. Previous messages are not sent to the model.</p></div></div>
+      <div class="chat-bottom"><p id="chat-availability" class="small muted">Checking Claude configuration…</p><form id="chat-form"><label class="sr-only" for="chat-input">Message to Mo</label><textarea id="chat-input" rows="3" maxlength="4000" placeholder="Ask about this document…" disabled></textarea><div class="composer-bottom"><span id="model-provider">Claude document assistant</span><button id="send-button" class="send-button" type="submit" aria-label="Send message" disabled>↑</button></div></form><p class="chat-disclaimer">Document assistance only. Clinical recommendations require the guideline workflow and appropriate review.</p></div>
+    </aside>
+  </div>
+  <dialog id="connection-dialog"><form id="connection-form"><div class="dialog-heading"><span class="eyebrow">WORKSPACE ACCESS</span><button id="close-connection" type="button" class="icon-button" aria-label="Close connection settings">×</button></div><h2>Connect to your workspace</h2><p class="muted">Enter the API token configured for this workspace. Leave it empty only when your local development server has no token.</p><label for="api-token">API token</label><input id="api-token" type="password" autocomplete="off" spellcheck="false" placeholder="Workspace token"><p class="small muted">Kept in this tab’s memory. Cleared when you reload or disconnect.</p><div class="dialog-actions"><button id="disconnect-button" type="button" class="secondary-button">Disconnect</button><button class="primary-button" type="submit">Connect</button></div></form></dialog>
+</body>
+</html>

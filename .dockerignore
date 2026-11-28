@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!requirements.txt
+!app/
+!app/**/*.py
+!web/
+!web/**/*.html
+!web/**/*.css
+!web/**/*.js
+!web/**/*.svg

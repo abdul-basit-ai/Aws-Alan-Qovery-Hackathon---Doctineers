@@ -22,6 +22,7 @@ Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI 
 - User explicitly requested pushing all completed work to main. This supersedes keeping the feature PR unmerged. Continue excluding credentials, PDFs, runtime data and generated exports from Git.
 - User now requests only main, with every other branch fully merged before removal, and an app option to clear previous extraction. Implement confirmed reset of saved extraction/artifact/matching only; keep original PDFs and do not run it against the live workspace during development.
 - User explicitly requests publishing teammate handoffs to GitHub with everything on main. This supersedes excluding the selected synthetic reference PDFs and exports: publish reviewed copies under demo/pdfs and demo/handoff plus a downloadable archive. Keep credentials, runtime database and unrelated local data excluded.
+- Latest user correction: do not merge the teammate's work. Keep her branches available so she can align against this main branch and the user can merge later. Push only this session's completed work to main; this supersedes the earlier request to consolidate all branches.
 
 ## Owners
 
@@ -134,3 +135,4 @@ Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI 
 - Added Git binary attributes for PDFs and ZIPs so Windows line-ending conversion cannot change PDF offsets or invalidate the published source hashes. Staged bytes are checked against original artifacts before publication.
 - Restarted the verified local app as hidden PID 19196. Readiness, reset endpoint registration and opening/cancelling its dialog passed. All 20 saved live artifacts still exactly match the retained handoff; DATA_DIR remains ./data.
 - Published f4d8f71 to origin/main with the reset feature and complete synthetic teammate dataset/archive. Staged audit covered 84 files and verified all 20 PDF byte sequences and 69 ZIP members; no credentials or live database were included. Main is the sole retained branch locally and on origin.
+- Two teammate branches appeared after the above publication: feat/mo-workspace-experience and feat/prevention-rules, containing new prevention work. A local merge attempt was started under the earlier consolidation instruction, then cancelled on the user's correction before any merge commit or push. The merge and its follow-up edits were fully undone; her remote branches remain untouched. Main retains this session's reset feature, extraction pipeline, UI and published synthetic handoff, with its 75-test validation unchanged.

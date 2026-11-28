@@ -229,10 +229,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .full-message > summary { cursor: pointer; color: var(--primary-dark); }
 .followup-reply { margin-top: 12px; padding: 11px 14px; background: #f3f5ef; border-radius: 12px; }
 .followup-reply > .small { font-size: 12px; margin: 6px 0 0; }
-.patient-requests-section { margin-bottom: 26px; }
-#patient-review-requests { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,370px),1fr)); gap: 18px; }
-.patient-request-card { min-width: 0; border: 1px solid #ded4ec; background: #fff; padding: 20px; border-radius: 18px; }
-.patient-request-card h3 { margin-bottom: 5px; font-size: 18px; }
+.patient-requests-section { margin-bottom: 20px; }
+.patient-requests-section .section-title { margin-bottom: 8px; }
+.patient-requests-section h2 { font-size: 18px; }
+#patient-review-requests { display: grid; gap: 0; }
+.patient-request-card { min-width: 0; padding: 15px 0; border-top: 1px solid var(--line); }
+.patient-request-card:last-child { padding-bottom: 0; }
+.patient-request-card h3 { margin-bottom: 4px; font-size: 15px; }
+.patient-reply-disclosure { margin-top: 12px; font-size: 13px; }
+.patient-reply-disclosure > summary { cursor: pointer; color: var(--primary-dark); font-weight: 600; }
 .patient-reply-form { margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--line); }
 .patient-reply-form .field { margin-bottom: 13px; }
 .patient-reply-form .field > span { font-size: 13px; }
@@ -468,7 +473,6 @@ dialog > .muted { font-size: 14px; line-height: 1.7; }
 
 @media (max-width: 480px) {
   .document-share-panel { margin-left: 18px; margin-right: 18px; padding: 14px; }
-  .patient-request-card { padding: 18px; }
   .followup-request-submit, .patient-reply-form .button { width: 100%; white-space: normal; }
   .doctor-workspace > .page-heading { flex-direction: column; }
   .doctor-inbox-toolbar { align-items: stretch; flex-direction: column; padding: 20px; gap: 17px; }

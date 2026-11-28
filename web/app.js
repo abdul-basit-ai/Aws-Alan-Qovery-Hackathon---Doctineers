@@ -226,6 +226,7 @@ function patientRequestCard(request) {
   if(request.replies?.length){const replies=node("details",undefined,"patient-reply-history");replies.append(node("summary","Your replies ("+request.replies.length+")"));for(const reply of request.replies)replies.append(replyEntry(reply));card.append(replies);}
   if(request.status==="closed"){card.append(node("p","This request is closed.","muted small"));return card;}
   let draft=state.replyDrafts.get(request.id);if(!draft){draft={comment:"",documentId:"",error:""};state.replyDrafts.set(request.id,draft);}
+  const disclosure=node("details",undefined,"patient-reply-disclosure");disclosure.open=!!(draft.comment||draft.documentId||draft.error);disclosure.append(node("summary","Reply or share a document"));
   const form=node("form",undefined,"patient-reply-form"),commentField=node("label",undefined,"field");commentField.append(node("span","Your reply (optional when sharing a PDF)"));
   const comment=node("textarea");comment.name="comment";comment.maxLength=2000;comment.rows=2;comment.value=draft.comment;commentField.append(comment);
   const documentField=node("label",undefined,"field");documentField.append(node("span","Share a PDF from your library (optional)"));
@@ -236,7 +237,7 @@ function patientRequestCard(request) {
   const submit=node("button","Send reply to "+(request.doctor?.name||"doctor"),"button primary reply-submit");submit.type="submit";
   comment.addEventListener("input",()=>{draft.comment=comment.value;});select.addEventListener("change",()=>{draft.documentId=select.value;submit.textContent=select.value?"Share PDF with "+(request.doctor?.name||"doctor"):"Send reply to "+(request.doctor?.name||"doctor");});
   form.addEventListener("submit",event=>{event.preventDefault();draft.comment=comment.value;draft.documentId=select.value;if(!draft.comment.trim()&&!draft.documentId){error.textContent="Write a comment or choose an existing PDF to share.";error.hidden=false;return;}sendPatientReply(request,draft.comment,draft.documentId?[draft.documentId]:[]);});
-  form.append(commentField,documentField,node("p","Only "+(request.doctor?.name||"the requesting doctor")+" receives this reply and any shared PDF.","muted small"),error,submit);card.append(form);return card;
+  form.append(commentField,documentField,node("p","Only "+(request.doctor?.name||"the requesting doctor")+" receives this reply and any shared PDF.","muted small"),error,submit);disclosure.append(form);card.append(disclosure);return card;
 }
 function renderPatientRequests() {
   const target=$("patient-review-requests"),active=document.activeElement,activeId=active?.closest(".patient-request-card")?.dataset.requestId,activeName=active?.name,start=active?.selectionStart,end=active?.selectionEnd;

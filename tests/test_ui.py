@@ -700,6 +700,10 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         self.followups = [self.request_fixture("request-one", "Dr One"), self.request_fixture("request-two", "Dr Two")]
         self.start()
         first = self.page.locator('.patient-request-card[data-request-id="request-one"]')
+        expect(first.locator(".patient-reply-disclosure")).not_to_have_attribute("open", "")
+        self.assertTrue(first.evaluate("card => !!card.closest('.dashboard-aside')"))
+        self.page.screenshot(path=str(self.output / "compact-followup-desktop.png"), full_page=True)
+        first.locator(".patient-reply-disclosure > summary").click()
         first.locator("textarea").fill("Please keep my unsent reply.")
         self.page.locator("#refresh-button").click()
         expect(first.locator("textarea")).to_have_value("Please keep my unsent reply.")
@@ -725,6 +729,7 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         self.assertEqual(self.followups[0]["replies"][0]["documents"], [])
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
+        self.page.screenshot(path=str(self.output / "compact-followup-mobile.png"), full_page=True)
 
     def test_unsafe_anonymized_pdf_and_bundle_never_open_original(self):
         self.role = "doctor"

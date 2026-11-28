@@ -6,6 +6,8 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 
 ## Current instructions
 
+- Latest user request: restore the previous UI formatting. Compare with the prior public release before changes, preserve new functionality and Alan logo, and clarify whether the target is the compact prior layout or earlier larger typography. This is a UI correction; future cloud deployment still requires authorization.
+
 - User now explicitly requests redeployment including anonymous PDF/follow-up features and Alan logo. Reuse the existing mo-api service, volume and secrets; verify deployment and public readiness. This supersedes the preparation-only boundary for this update.
 
 - Replace the Mo logo with Alan?s official logo on sign-in and app headers. This supersedes the original-brand-assets restriction for the requested logo only; root owns web/alan-logo.svg and frontend peer owns placement.
@@ -86,6 +88,10 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 - Prevention rules: Juliette's session owns app/prevention.py, tests/test_prevention.py, the assessment endpoints/answers table and the Prevention check panel (web/index.html, web/app.js, web/styles.css additions). Merged from feat/prevention-rules as 06aaefa on renewed explicit authorization; clinical logic is preserved in the patient redesign.
 
 ## Unfinished work
+
+- [ ] Deploy the compact formatting correction when Qovery management recovers; current503 prevents issuing the follow-up deployment. The earlier8b3b537feature release is public.
+
+- [x] Restore the prior compact priorities-first layout without removing anonymous evidence or doctor follow-up.
 
 - [x] Build and integrate safe anonymized PDF/doctor payload delivery for all supporting documents.
 - [x] Add case-owner doctor follow-up requests, patient library sharing/comments and complete focused verification before main publication.
@@ -295,3 +301,9 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 - Public release8b3b537 became available during the management-API outage. Read-only verification passes readiness200, protected doctor/patient follow-up routes401, request/ZIP schemas,4-character signup, doctor role and exact deployed HTML/JS/CSS/Alan SVG. Qovery accepted the exact commit; final control-plane status remains unavailable because its API returns503. No duplicate deployment was triggered.
 - Automatic approval review rejected the optional live sample-PDF upload check as sensitive egress. Did not retry or bypass it. Existing isolated local5PDF/9backend/4UI checks and full browser journey remain the functional evidence; only read-only public checks were performed. No cloud test accounts or PDF uploads were created by the rejected script.
 - Local app readiness, Alan logo and protected follow-up routes pass after launcher13448 restart. Documentation records the live release and management-status limitation. Future deployments again require an explicit request.
+
+- Formatting comparison:4adb663-to8b3b537 leaves existing global typography, palette and main card spacing unchanged; visual additions are Alan-logo sizing and supporting-document/follow-up/request/library-sharing surfaces. Asked which earlier format the user means before choosing an unrelated typography rollback.
+
+- No clarification answer received after a reasonable interval; used the preceding compact release as baseline. Moved doctor requests into the existing dashboard side panel, removed separate oversized request-card treatments, and collapsed reply forms while preserving expanded dirty/error drafts. Mobile recommendations again precede follow-up. Alan logo and anonymous evidence remain. One affected browser test passed in7seconds; desktop/mobile screenshots checked, no overflow or backend change. Root owns this correction.
+
+- Qovery management still returns503 after the formatting correction. Current redeployment request encompasses this in-turn correction, but no second deployment was issued during the outage. Publish corrected UI to main; local app serves it immediately. Public8b3b537remains healthy with new features; formatting correction awaits management recovery.

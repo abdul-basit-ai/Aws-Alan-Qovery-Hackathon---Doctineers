@@ -65,7 +65,7 @@ Build the patient account experience around the reusable extraction pipeline and
 - [x] Implement real account sessions and isolated patient data without reassigning legacy workspace documents.
 - [x] Implement sourced/manual profile and all-document dashboard with verified original-PDF references and honest severity/confidence.
 - [x] Complete the white/slate/blue patient UI and validate desktop/mobile and signup-to-upload-to-dashboard flows.
-- [ ] Publish the validated patient workspace and authorized prevention merge to main.
+- [x] Publish the validated patient workspace and authorized prevention merge to main.
 - [x] Verify live gateway inference through the local app using approved network execution. Direct AWS region/credentials and boto3 are only needed if switching to the optional direct Bedrock provider.
 - [x] Select and inspect the Git remote; repository is empty and the connected GitHub account has write access.
 - [x] Publish the checked application source to the selected repository.
@@ -167,3 +167,5 @@ Build the patient account experience around the reusable extraction pipeline and
 
 - Original PDF rendering was visually verified in native Edge controls with the existing endpoint CSP; the earlier gray capture did not justify weakening response policies. No PDF security header change was made.
 - Restarted the verified local launcher as hidden PID23080 at http://127.0.0.1:8000. Readiness, signup UI and auth-session registration pass. Exact pre/post-restart comparison confirms the user-modified legacy documents/artifacts are unchanged. The84 automated tests (74backend,10browser), separate actual20PDF browser journey, source audit and staged whitespace check pass.
+
+- Published implementation ce3aabc to origin/main, including the authorized prevention merge06aaefa and all21 reviewed patient workspace/handoff files. Other teammate branches remain untouched. Native PDF CSP A/B screenshots were byte-identical and both showed the original PDF with browser controls. Deployment and challenge submissions remain outstanding.

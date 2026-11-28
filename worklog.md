@@ -6,6 +6,8 @@ Extend the patient prevention workspace with doctor accounts, automatic shared c
 
 ## Current instructions
 
+- User explicitly requested redeployment. Deploy application commit4adb663 on the existing mo-api Qovery service, preserve its volume/secrets/settings and verify public readiness. This authorizes this deployment only; future deployments still require a request.
+
 - Reduce overall UI typography to medium sizing and tighten unnecessary whitespace across auth/patient/doctor screens, retaining readable heading hierarchy and comfortable controls. Frontend owner notified directly.
 
 - Latest correction supersedes doctor assignment: automatically share pending reviews with all platform doctors. First resolver removes the item from everyone's pending inbox; only that doctor retains read-only review history. Remove the patient choose-doctor UI. Push main, no Qovery deployment.
@@ -264,3 +266,7 @@ Extend the patient prevention workspace with doctor accounts, automatic shared c
 - Final backend verification passed6 clinical-review cases and2 related deletion cases, including actual two-thread resolution contention (one200/one409), loser evidence denial, read-only resolver history, account migration and source/profile/answer invalidation. Five focused frontend cases and the integrated two-doctor journey pass. Global body text14px, desktop/mobile headings34/28px, reduced card/form/section spacing; source typography11/12px preserved. User-facing docs and teammate archive updated for shared routing. Publication prepared for main; Qovery remains unchanged.
 
 - Restarted only the verified local Mo process as hidden launcher27464; readiness200 after shared-review migration. No live patient uploads were deleted, no test accounts were added to the live store, and no Qovery action was performed.
+
+- Redeployment started from clean published main4adb663. Existing target mo-api/Firstbuild, persistent10GiB volume and application secrets are retained. Prior focused tests stand; perform only deployment/readiness and public schema/static checks. Qovery-deploy skill reused; native Windows tracking remains unsupported.
+
+- Redeployment4adb663 completed successfully: build16s, application rollout47s, router16s. Qovery reportsDEPLOYED and its deployed Git commit matches exactly. Public readiness200, doctor signup role/password minimum4, removal of assignment routes, unauthorized doctor access401, and byte-normalized HTML/JS/CSS match all pass. No repeated functional suite or live-data mutations were needed. Existing storage/secrets and manual-only deployment setting are preserved. Documentation updated; future deployments require another explicit request.

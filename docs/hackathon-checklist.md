@@ -32,7 +32,7 @@ The CLI is authenticated in the approved host execution context. The earlier una
 - Verify Qovery's Git-provider access to this repository. Connected GitHub access in the coding tool does not establish Qovery's GitHub authorization.
 - Build, deploy, watch readiness, and exercise upload, document persistence and Claude from the public URL.
 
-The user authorized deployment of this prepared plan. The service is deployed from application commit `61f4bbc`. Public account, upload/extraction, original PDF and recommendation workflows pass. Automatic deployment and PR previews remain disabled. Patient accounts, extraction, bulk deletion and teammate DXA/FIB-4 prevention rules are integrated into main. Additional guideline matching remains a team integration point.
+The user authorized deployment of this prepared plan. The service is deployed from application commit `4adb663`. Public account, upload/extraction, original PDF and recommendation workflows pass. Automatic deployment and PR previews remain disabled. Patient accounts, extraction, bulk deletion and teammate DXA/FIB-4 prevention rules are integrated into main. Additional guideline matching remains a team integration point.
 
 Environment evidence: [Firstbuild Console](https://console.qovery.com/organization/ce33faa5-2aec-4d8b-b828-a0db95a02e78/project/a22c13c8-2df0-4266-9f70-1ba57b3e75ae/environment/85bc093c-7fc1-4f65-aad7-0bbf27655ff5/general).
 
@@ -74,3 +74,5 @@ Do not merge or close the demonstration PR before evidence is reviewed if doing 
 - [ ] Retain the repository and allowed demo artifacts. The event says hosted applications, databases and AI keys are deleted on Monday 30 November.
 
 The team page can be read publicly for instructions, but submission status and forms require the team's authenticated browser session. Do not claim a submitted or verified challenge without that evidence.
+
+The requested redeployment of4adb663 succeeded with the shared doctor inbox/history and compact UI. Read-only public verification confirmed readiness, role/password schema, authenticated doctor-route protection and exact static content. Previous functional checks were not repeated. Challenge submissions and preview-environment work remain separate outstanding tasks.

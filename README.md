@@ -1,19 +1,23 @@
 # Mo preventive intelligence
 
-A hackathon foundation for document intake, a medical-document agent workspace and integration with the team's PDF extraction and guideline-matching services. The application is Python/FastAPI with a static UI, SQLite metadata and private PDF files in one persistent data directory.
+A patient account application for PDF extraction and preventive-health decision support. Python/FastAPI serves the interface, isolated account workspaces and the team's prevention rules, with SQLite and private PDFs under one persistent data directory.
 
 Team repository: [Aws-Alan-Qovery-Hackathon---Doctineers](https://github.com/abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers).
 
 ## Ready in this foundation
 
+- Username/password signup and login, expiring HttpOnly sessions, CSRF protection and isolated account document stores.
+- Dashboard, Documents and Profile tabs: editable demographics, sourced profile suggestions and original PDF previews.
+- A dashboard using all the patient's documents, with severity/status labels, linked PDF evidence and expandable criteria, quotes and guideline citations.
 - PDF intake, authenticated original-file retrieval and document deletion.
 - Local PDF extraction with complete page text, layout, tables, narrative sections and evidence-linked measurements, plus validated external extraction submissions.
 - Recursive, repeatable batch ingestion and full JSON/text exports with a dated patient timeline.
 - Guideline-matching submissions with evidence and mandatory pending review for critical recommendations.
-- An agent workspace that displays actual API state and calls Claude through the hackathon gateway or directly through Amazon Bedrock.
+- The integrated teammate DXA and FIB-4 rules, with missing-information questions and physician-review boundaries. Confidence is not invented when the engine supplies no score.
+- The existing Claude API integration through the hackathon gateway or directly through Amazon Bedrock, retained for worker/API use.
 - Docker, persistent local storage, health endpoints and AWS/Qovery deployment instructions.
 
-Clinical eligibility rules, guideline retrieval and clinician approval remain team integration work. The workspace extracts each newly uploaded PDF automatically when the local parser is available, with explicit progress, review notes and retry controls. The parser reads the uploaded bytes at runtime; it never reads the sample manifest or precomputed exports. Scanned pages are explicitly flagged for OCR or review; this parser does not perform OCR. Model configuration alone does not establish working provider access.
+Broader guideline coverage and clinician approval remain integration work. The workspace extracts each uploaded PDF automatically, with progress, review notes and retry controls. The parser reads uploaded bytes; it never reads the sample manifest or saved handoff answers. Scanned pages are flagged for OCR or review; OCR is not implemented. The prevention engine supplies guideline citation text; a guideline PDF link appears only when an actual source is supplied.
 
 ## Run locally
 
@@ -27,7 +31,11 @@ $env:DATA_DIR='./data'
 .\.venv\Scripts\python.exe scripts/run_local.py
 ```
 
-Open `http://127.0.0.1:8000`. Development mode permits a blank API token for local use. Set `APP_API_TOKEN` in the server environment to require authentication, then enter the same token in the UI. Production refuses to start without a token. The UI keeps the token in page memory only.
+Open `http://127.0.0.1:8000`, create an account and sign in. Upload your PDFs in Documents; Dashboard shows combined recommendations, and Profile lets you edit Name, Age, Sex and optional birth date or accept sourced report values. Entered demographics are never silently overwritten by a conflicting report. The UI does not require a workspace API token.
+
+Each account starts with an empty document library. Existing legacy demo documents remain preserved in the original workspace; they are not assigned to the first person signing up. Upload the synthetic PDFs from `demo/pdfs/` into your account to test the full experience. Account databases and sessions remain local and ignored by Git.
+
+`APP_API_TOKEN` still protects the legacy worker workspace, and production requires it. It is distinct from patient passwords and the model gateway key. Production account cookies require HTTPS; the reverse proxy must preserve the external Host header. See the [patient API contract](docs/patient-workspace-contract.md).
 
 The local launcher loads supported settings from the ignored `.env` without overriding existing process environment variables. If `.env` does not exist, copy `.env.example` and fill `GATEWAY_API_KEY` with the application key supplied for this team. Preserve any existing `.env`. Direct `uvicorn` launches do not automatically load that file; Docker Compose does.
 
@@ -41,7 +49,7 @@ The [integration contract](docs/integration-contract.md) is the shared interface
 4. Submit guideline recommendations to `PUT /api/v1/documents/{id}/matching`, following the current extraction version requirements in the contract.
 5. Refresh the agent workspace to see stored results. Critical recommendations remain pending clinical review.
 
-All `/api/v1` endpoints use the configured bearer token. Worker credentials belong on the worker/server side. This prototype has a shared workspace token, not individual patient accounts or clinician permissions.
+The above legacy worker endpoints use the configured bearer token and operate on the retained shared workspace. Patient routes under `/api/v1/patient` instead require an account session and enforce isolation; authenticated mutations also require `X-CSRF-Token`. The UI uses these patient routes. Clinician approval permissions are not implemented.
 
 ## Sample validation and teammate data
 

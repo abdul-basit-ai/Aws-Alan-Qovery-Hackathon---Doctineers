@@ -27,7 +27,7 @@ for document in corpus["documents"]:
 
 ## Test a fresh upload
 
-Start the app following the root README, then upload files from `demo/pdfs/`. Uploads automatically run extraction when the parser is available. Saved handoff IDs belong to the reference workspace; new uploads receive their own IDs. Use returned IDs when testing live API calls.
+Start the app following the root README, create an account, then upload files from `demo/pdfs/` in the Documents tab. Accounts begin with an empty document library. Uploads automatically run extraction, and the Dashboard recomputes recommendations across the account's reports. Saved handoff IDs belong to the reference workspace; new uploads receive their own IDs. Use returned IDs when testing live API calls. See the [patient workspace contract](../docs/patient-workspace-contract.md) for session authentication and account API routes.
 
 Run the reproducible parser and upload checks:
 

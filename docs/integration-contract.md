@@ -2,6 +2,8 @@
 
 The app is a single FastAPI service started with `uvicorn app.main:app --host 0.0.0.0 --port 8000`. It serves `web/` at `/` and exposes `/api/v1` endpoints. The root owns this contract; changes require coordination with the API, infrastructure and UI owners.
 
+The patient UI uses the separate [account and patient workspace contract](patient-workspace-contract.md): cookie-authenticated `/api/v1/auth` and `/api/v1/patient` routes with per-account data and CSRF-protected mutations. The bearer-token endpoints below remain compatible for the legacy worker workspace; patient cookies do not grant worker access.
+
 ## Configuration
 
 `APP_ENV=development`, `APP_API_TOKEN`, `DATA_DIR=./data`, `MAX_UPLOAD_MB=20`, `LLM_PROVIDER`. Gateway mode uses `LLM_PROVIDER=gateway`, `GATEWAY_BASE_URL`, `GATEWAY_API_KEY` containing the application key, and `GATEWAY_MODEL_ID=claude-sonnet`. Explicit direct Bedrock mode uses `LLM_PROVIDER=bedrock`, `AWS_REGION`, `BEDROCK_MODEL_ID` and the AWS SDK credential chain. If LLM_PROVIDER is absent the backward-compatible default is bedrock. There is no automatic provider fallback. Production requires a nonempty APP_API_TOKEN. Protected endpoints accept `Authorization: Bearer <token>`. Health endpoints are public and contain no secret values. One process and one replica are supported with persistent DATA_DIR storage.

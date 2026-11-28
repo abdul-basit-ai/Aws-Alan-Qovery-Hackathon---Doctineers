@@ -2,7 +2,7 @@
 
 ## Goal
 
-Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI and AWS/Qovery deployment foundation, retaining validated demo outputs for the team's guideline-matching integration.
+Build the patient account experience around the reusable extraction pipeline and integrated teammate prevention rules: signup/login, editable/evidence-sourced demographics, original PDF library and an all-document recommendation dashboard with linked evidence and concise explanations. Preserve the shared synthetic handoff and deployment foundation.
 
 ## Current instructions
 
@@ -23,6 +23,8 @@ Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI 
 - User now requests only main, with every other branch fully merged before removal, and an app option to clear previous extraction. Implement confirmed reset of saved extraction/artifact/matching only; keep original PDFs and do not run it against the live workspace during development.
 - User explicitly requests publishing teammate handoffs to GitHub with everything on main. This supersedes excluding the selected synthetic reference PDFs and exports: publish reviewed copies under demo/pdfs and demo/handoff plus a downloadable archive. Keep credentials, runtime database and unrelated local data excluded.
 - Latest user correction: do not merge the teammate's work. Keep her branches available so she can align against this main branch and the user can merge later. Push only this session's completed work to main; this supersedes the earlier request to consolidate all branches.
+- The user subsequently explicitly authorized merging feat/prevention-rules first, resolving alignment, then implementing the redesigned patient experience with sub-agents in reasonable time. That specific authorization supersedes the prior no-merge instruction for this branch only; leave other branches untouched.
+- Replace the disliked layout/colors with signup/login, Dashboard/Documents/Profile navigation, manually editable or sourced Name/Age/Sex, original PDFs, all-document recommendations, severity/confidence when supported, underlined PDF source links and expandable rationale/criteria/guideline citations. Do not invent confidence scores or guideline PDFs.
 - Teammate (Juliette) requested the pitch's cross-document prevention logic: patient-level grouping, a DXA rule and a FIB-4 rule, Mo questions for missing patient-answerable criteria, and recomputation after every document or answer. This supersedes "do not invent clinical outputs" for these two rules only; outputs remain decision support pending physician review.
 
 ## Owners
@@ -36,7 +38,8 @@ Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI 
 - Independent extraction verification: pdf_validation (GPT-6.2 Astra, high) owns tests/test_extraction.py and docs/extraction-validation.md. Root owns dependencies and extraction contract. The completed UI lanes have handed off; api is connecting extraction/export actions in web/app.js and docs/ui.md only.
 - Runtime upload follow-up: api owns web/app.js, docs/ui.md and tests/test_ui.py; pdf_validation owns tests/test_upload_pipeline.py for isolated fresh-store validation. Root assembles, owns README, integration/extraction docs, teammate handoff and this worklog. Both peers were notified directly to preserve the active data store.
 - Extraction reset: pdf_ingestion owns app/storage.py, app/main.py, app/ingestion.py and tests/test_extraction_reset.py. api owns web/index.html, web/styles.css, web/app.js, docs/ui.md and tests/test_ui.py. Root assembles, owns Git consolidation, public synthetic handoff copy, contracts and final validation. No peer may clear live data.
-- Prevention rules: Juliette's session owns app/prevention.py, tests/test_prevention.py, the assessment endpoints/answers table and the Prevention check panel (web/index.html, web/app.js, web/styles.css additions). Kept on feat/prevention-rules for Abdul Basit to merge, per his latest instruction.
+- Patient redesign lanes: pdf_ingestion owns accounts/patient API, app/main.py/app/storage.py and tests/test_accounts.py; pdf_validation owns app/patient_views.py/tests/test_patient_views.py; api owns web/, tests/test_ui.py and docs/ui.md. Root assembles, owns docs/patient-workspace-contract.md, worklog, handoff docs, final review/verification and Git. Peers coordinate directly against the contract. No live users or data resets during development.
+- Prevention rules: Juliette's session owns app/prevention.py, tests/test_prevention.py, the assessment endpoints/answers table and the Prevention check panel (web/index.html, web/app.js, web/styles.css additions). Merged from feat/prevention-rules as 06aaefa on renewed explicit authorization; clinical logic is preserved in the patient redesign.
 
 ## Unfinished work
 
@@ -58,6 +61,11 @@ Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI 
 - [x] Verify all other branch tips are included in main and remove redundant branches.
 - [x] Add and validate confirmed clear-extraction UI/API with stale-job protection, keeping PDFs and exports intact.
 - [x] Publish the reset feature and explicitly authorized synthetic handoff data/archive on main.
+- [x] Merge the newly authorized feat/prevention-rules branch before the patient redesign.
+- [x] Implement real account sessions and isolated patient data without reassigning legacy workspace documents.
+- [x] Implement sourced/manual profile and all-document dashboard with verified original-PDF references and honest severity/confidence.
+- [x] Complete the white/slate/blue patient UI and validate desktop/mobile and signup-to-upload-to-dashboard flows.
+- [ ] Publish the validated patient workspace and authorized prevention merge to main.
 - [x] Verify live gateway inference through the local app using approved network execution. Direct AWS region/credentials and boto3 are only needed if switching to the optional direct Bedrock provider.
 - [x] Select and inspect the Git remote; repository is empty and the connected GitHub account has write access.
 - [x] Publish the checked application source to the selected repository.
@@ -144,4 +152,18 @@ Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI 
 - Restarted the verified local app as hidden PID 19196. Readiness, reset endpoint registration and opening/cancelling its dialog passed. All 20 saved live artifacts still exactly match the retained handoff; DATA_DIR remains ./data.
 - Published f4d8f71 to origin/main with the reset feature and complete synthetic teammate dataset/archive. Staged audit covered 84 files and verified all 20 PDF byte sequences and 69 ZIP members; no credentials or live database were included. Main is the sole retained branch locally and on origin.
 - Two teammate branches appeared after the above publication: feat/mo-workspace-experience and feat/prevention-rules, containing new prevention work. A local merge attempt was started under the earlier consolidation instruction, then cancelled on the user's correction before any merge commit or push. The merge and its follow-up edits were fully undone; her remote branches remain untouched. Main retains this session's reset feature, extraction pipeline, UI and published synthetic handoff, with its 75-test validation unchanged.
+- On renewed explicit authorization, fetched the teammate's aligned prevention-rules branch at 9f2b95f. It merged cleanly as 06aaefa; 27 targeted API/prevention/reset tests passed. Other teammate branches were not merged or deleted.
+- Three bounded redesign lanes are active with non-overlapping ownership and agreed JSON interfaces. Account patient stores will be separate from the retained legacy workspace. Password/session implementation references were checked against OWASP password-storage guidance and Starlette cookie documentation; this is implementation verification, not a completed security audit.
 - Prevention check on feat/prevention-rules, aligned on main 797d3b5 (extraction reset and published demo corpus) with app/prevention.py, GET /api/v1/assessment, PUT answers endpoint, capabilities.assessment=true and the Prevention check panel. Validated on the 20 committed demo PDFs: one patient, FIB-4 1.69 from docs 18 and 19, FibroScan 4.8 kPa from doc 20 marks the liver pathway completed, DXA T-score -2.7 from doc 15 flags osteoporosis for physician review, with fragility fracture (07), parent's hip fracture and glucocorticoids (10) cited. Fragility mechanism is now matched anywhere in the same document because doc 07 states it in a different section from the fracture. 61 backend tests (none skipped, including a new demo-corpus rule test) and 25 browser tests pass; a real Edge run on the demo corpus shows both cards without page errors. Extraction reset keeps saved patient answers.
+
+- Account and patient-view lanes completed. Full discovery passed 74 backend/parser/provider/prevention/account/view/journey tests; 25 legacy browser tests were skipped pending their frontend replacement. New tests use temporary stores only. The patient journey proves original PDF bytes, all-document evidence, manual profile persistence, account isolation and retained PDFs after reset.
+- The new frontend is implemented and an isolated real-browser run successfully uploaded/extracted all 20 demo PDFs and rendered both prevention results. Root is finishing PDF/profile/mobile checks; the active legacy store remains untouched.
+
+- Frontend lane completed: 10 replacement patient browser tests passed, with desktop auth positioning, mobile layouts, accounts, evidence navigation, profile drafts, questions, upload/retry and confirmed reset/delete. Root actual-browser journey separately processed all20 PDFs, rendered2recommendations, verified original PDF bytes, saved profile changes and logged out/in without JavaScript errors or mobile overflow.
+- Final preservation audit found the current legacy data store contains one newly identified cystitis PDF, differing from the earlier20-document snapshot. No restore/reset was performed; the user was asked whether they changed the running app. All20 published original PDFs and retained exports remain unchanged. Isolated browser checks use output/patient-browser-check exclusively.
+- Updated the teammate archive to70 verified members, adding the patient account contract and refreshed integration guidance. Source/ZIP audit found no configured credentials or runtime data. Native embedded PDF rendering is undergoing a final focused check; original PDF response bytes and authenticated navigation pass.
+
+- User confirmed they intentionally removed the old loaded documents so users add reports at runtime. Preserve that current state; no restoration is needed. New accounts remain empty until their own uploads. The published20-document reference handoff stays available to the teammate.
+
+- Original PDF rendering was visually verified in native Edge controls with the existing endpoint CSP; the earlier gray capture did not justify weakening response policies. No PDF security header change was made.
+- Restarted the verified local launcher as hidden PID23080 at http://127.0.0.1:8000. Readiness, signup UI and auth-session registration pass. Exact pre/post-restart comparison confirms the user-modified legacy documents/artifacts are unchanged. The84 automated tests (74backend,10browser), separate actual20PDF browser journey, source audit and staged whitespace check pass.

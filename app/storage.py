@@ -81,8 +81,13 @@ class Store:
             rows = connection.execute("SELECT * FROM answers").fetchall()
         return {(row["patient_key"], row["question_id"]): {"answer": row["answer"], "answered_at": row["answered_at"]} for row in rows}
 
-    def save_answer(self, patient_key: str, question_id: str, answer: str | None, answered_at: str):
+    def save_answer(
+        self, patient_key: str, question_id: str, answer: str | None, answered_at: str, *, expected_generation: int | None = None,
+    ):
         with self.lock, self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if expected_generation is not None and expected_generation != self._extraction_generation(connection):
+                raise ExtractionReset("Extraction was cleared before this answer could be saved. Review the dashboard and try again.")
             if answer is None:
                 connection.execute("DELETE FROM answers WHERE patient_key=? AND question_id=?", (patient_key, question_id))
             else:
@@ -187,7 +192,7 @@ class Store:
     def _extraction_generation(connection) -> int:
         return connection.execute("SELECT generation FROM extraction_state WHERE id=1").fetchone()[0]
 
-    def clear_extractions(self) -> int:
+    def clear_extractions(self, *, clear_answers: bool = False) -> int:
         with self.lock, self.connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             affected = connection.execute(
@@ -196,6 +201,8 @@ class Store:
                 "OR id IN (SELECT document_id FROM results WHERE kind IN ('extraction', 'artifact', 'matching'))"
             ).rowcount
             connection.execute("DELETE FROM results WHERE kind IN ('extraction', 'artifact', 'matching')")
+            if clear_answers:
+                connection.execute("DELETE FROM answers")
             connection.execute("UPDATE extraction_state SET generation=generation+1 WHERE id=1")
         return affected
 

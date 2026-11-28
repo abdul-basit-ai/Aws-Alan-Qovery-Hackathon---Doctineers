@@ -16,6 +16,8 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
 from app import ingestion, llm, prevention
+from app.accounts import Accounts
+from app.patient_api import extraction_response, include_patient_routes, upload_pdf
 from app.schemas import AnswerRequest, ChatRequest, Document, Extraction, Matching
 from app.storage import DocumentMissing, ExtractionChanged, ExtractionMissing, ExtractionReset, Store
 
@@ -29,7 +31,7 @@ class BodyLimitMiddleware:
         if scope["type"] != "http" or scope["method"] not in {"POST", "PUT", "PATCH"}:
             await self.app(scope, receive, send)
             return
-        is_upload = scope["path"] == "/api/v1/documents" and scope["method"] == "POST"
+        is_upload = scope["path"] in {"/api/v1/documents", "/api/v1/patient/documents"} and scope["method"] == "POST"
         limit = self.upload_limit + 65536 if is_upload else 2 * 1024 * 1024
         body = bytearray()
         while True:
@@ -66,14 +68,17 @@ def create_app() -> FastAPI:
     except ValueError:
         raise RuntimeError("MAX_UPLOAD_MB must be an integer between 1 and 100.") from None
     store = Store(os.getenv("DATA_DIR", "./data"))
+    accounts = Accounts(store.root)
 
     @asynccontextmanager
     async def lifespan(application):
         await run_in_threadpool(store.initialize)
+        await run_in_threadpool(accounts.initialize)
         yield
 
     application = FastAPI(title="Mo Preventive Intelligence API", version="0.1.0", lifespan=lifespan)
     application.state.store = store
+    application.state.accounts = accounts
     application.add_middleware(BodyLimitMiddleware, upload_limit=upload_limit)
     security = HTTPBearer(auto_error=False)
 
@@ -86,7 +91,7 @@ def create_app() -> FastAPI:
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        response.headers.setdefault("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
         if request.url.path in {"/docs", "/docs/oauth2-redirect", "/redoc"}:
             response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; style-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; img-src 'self' data: https://fastapi.tiangolo.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         response.headers["Cache-Control"] = "no-store"
@@ -144,20 +149,7 @@ def create_app() -> FastAPI:
 
     @router.post("/documents", response_model=Document, status_code=201)
     async def upload(file: UploadFile = File(...)):
-        try:
-            filename = (file.filename or "document.pdf").replace("\\", "/").split("/")[-1]
-            filename = re.sub(r"[\x00-\x1f\x7f]", "", filename)[:200]
-            if not filename.lower().endswith(".pdf"):
-                raise HTTPException(status_code=415, detail="Upload a PDF document.")
-            content = await file.read(upload_limit + 1)
-            if len(content) > upload_limit:
-                raise HTTPException(status_code=413, detail="PDF exceeds the configured upload limit.")
-            if not re.match(rb"%PDF-\d\.\d", content[:8]):
-                raise HTTPException(status_code=415, detail="The file does not have a valid PDF signature.")
-            document = ingestion.new_document(filename, len(content))
-            return await run_in_threadpool(store.create, document, content)
-        finally:
-            await file.close()
+        return await upload_pdf(store, file, upload_limit)
 
     @router.get("/documents")
     def list_documents():
@@ -201,14 +193,7 @@ def create_app() -> FastAPI:
 
     @router.post("/documents/{document_id}/extract", response_model=Extraction)
     def extract_document(document_id: UUID, response: Response):
-        try:
-            payload, _ = ingestion.extract_document(store, str(document_id))
-        except ingestion.ParserUnavailable as error:
-            raise HTTPException(status_code=503, detail=str(error)) from None
-        except ingestion.IngestionError as error:
-            raise HTTPException(status_code=422, detail=str(error)) from None
-        response.headers["ETag"] = store.extraction_etag(payload)
-        return payload
+        return extraction_response(store, str(document_id), response)
 
     @router.get("/documents/{document_id}/artifact")
     def get_artifact(document_id: UUID):
@@ -271,6 +256,7 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=503, detail="Claude is unavailable. Check the configured model provider and credentials.") from None
 
     application.include_router(router)
+    include_patient_routes(application, accounts, upload_limit, secure=environment != "development")
     web = Path(__file__).resolve().parent.parent / "web"
     if web.is_dir():
         application.mount("/", StaticFiles(directory=web, html=True), name="web")

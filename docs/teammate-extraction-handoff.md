@@ -31,3 +31,9 @@ Use the configured workspace bearer token for all API calls. Critical recommenda
 The authenticated `DELETE /api/v1/extractions` endpoint clears saved extraction/artifact/matching results and resets documents to awaiting extraction. It keeps uploaded PDFs and document IDs, and leaves offline exports untouched. The app exposes this through **Clear extracted data** with confirmation. An extraction started before a reset cannot restore its old results; it returns 409 and must be started again.
 
 See [integration contract](integration-contract.md), [artifact contract](extraction-contract.md) and [validation report](extraction-validation.md). Local extraction performs no clinical calculations or guideline decisions. These results validate the supplied selectable-text documents; OCR is not implemented.
+
+## Patient account interface
+
+The prevention-rules branch is integrated. The new UI uses account-isolated routes described in the [patient workspace contract](patient-workspace-contract.md). Sign up or log in through `/api/v1/auth`, retain the session cookie and send the returned CSRF token on mutations. Upload to `/api/v1/patient/documents`, extract there, and read `/api/v1/patient/dashboard` for recommendations spanning all account documents. The response includes source PDF IDs/pages/quotes, criteria, guideline citations and patient questions. `/api/v1/patient/profile` handles manual demographics and sourced suggestions.
+
+The existing bearer-token worker API and reference exports remain available. Reference document IDs are not account document IDs; use IDs returned by new account uploads. An account cannot read another account's original PDF or inherit the legacy workspace automatically. Do not copy secrets or runtime user data into this public handoff.

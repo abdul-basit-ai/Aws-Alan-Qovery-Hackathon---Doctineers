@@ -34,7 +34,7 @@ Prepare the Mo preventive-intelligence API, agent UI, and AWS/Qovery deployment 
 - [ ] Receive sample PDFs.
 - [x] Verify live gateway inference through the local app using approved network execution. Direct AWS region/credentials and boto3 are only needed if switching to the optional direct Bedrock provider.
 - [x] Select and inspect the Git remote; repository is empty and the connected GitHub account has write access.
-- [ ] Publish the checked application source to the selected repository.
+- [x] Publish the checked application source to the selected repository.
 - [ ] Select AWS/Qovery cluster/project/environment after the team authenticates.
 - [ ] Build and run the container where Docker is available; browser visual verification remains outstanding.
 - [ ] Connect the team's PDF extraction and guideline matching components; clinical review authorization is a later component.
@@ -74,4 +74,5 @@ Prepare the Mo preventive-intelligence API, agent UI, and AWS/Qovery deployment 
 - Live verification passed: readiness HTTP 200/ready, UI HTTP 200, and agent chat HTTP 200 with claude-sonnet returning exactly READY. Only a synthetic test prompt was sent, using the application key. Earlier network-blocked verification limits are resolved for this approved execution path; deployment and Docker remain outstanding.
 - Root notified API, UI and infrastructure peers of the live result and reconciled README, integration contract and deployment documentation. The local server remains running for the user.
 - GitHub inspection verified the selected public repository has no existing branches; git ls-remote also returned no refs. Local Git was initialized on main and origin points to the user-supplied repository. Git metadata/network operations required approved execution outside the restricted sandbox; no global Git safety settings were changed.
-- Preparing an initial source commit with an explicit file allowlist and a staged-content secret audit. Git ignore checks confirm .env, data, output logs and the virtual environment are excluded.
+- The initial source commit used an explicit file allowlist and passed a staged-content secret audit across 28 files. Git ignore checks confirm .env, data, output logs and the virtual environment are excluded.
+- Initial application commit 5c3f2f9 was successfully pushed to origin/main in the user-selected repository. Local main tracks origin/main. The published app includes the 28 passing tests and the verified gateway integration; no clinical PDFs, credentials or runtime data were published.

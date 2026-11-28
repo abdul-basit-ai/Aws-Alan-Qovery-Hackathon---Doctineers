@@ -9,7 +9,7 @@ This foundation runs the FastAPI API and agent UI in one container. It stores SQ
 - CLI telemetry network connections were blocked by the execution sandbox. Cloud API connectivity has not been verified.
 - Docker and AWS CLI were not found on PATH. A container build has not been run.
 - The user supplied the hackathon gateway URL and separate coding/application keys. Application configuration uses only the application key. A live request through the local chat API passed with HTTP 200 and an exact READY response from claude-sonnet after approved execution outside the network-restricted sandbox.
-- The workspace was not a Git repository at discovery. The user later selected `abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers`; its remote was verified empty and the local workspace is being initialized on `main`. The Qovery project, environment and cluster remain to be selected.
+- The workspace was not a Git repository at discovery. The user later selected `abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers`; its remote was verified empty and the initial application commit `5c3f2f9` was published to `main`. The Qovery project, environment and cluster remain to be selected.
 - No cloud resources, cloud secrets, authentication sessions or deployments were created. The application key is kept only in the ignored local environment file.
 
 ## Local start

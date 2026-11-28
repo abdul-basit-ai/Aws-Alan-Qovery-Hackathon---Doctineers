@@ -59,7 +59,36 @@ class Store:
                 "CREATE TABLE IF NOT EXISTS extraction_state ("
                 "id INTEGER PRIMARY KEY CHECK(id=1), generation INTEGER NOT NULL);"
                 "INSERT OR IGNORE INTO extraction_state VALUES (1, 0);"
+                "CREATE TABLE IF NOT EXISTS answers ("
+                "patient_key TEXT NOT NULL, question_id TEXT NOT NULL, answer TEXT NOT NULL, "
+                "answered_at TEXT NOT NULL, PRIMARY KEY(patient_key, question_id));"
             )
+
+    def assessment_inputs(self):
+        with self.lock, self.connection() as connection:
+            rows = connection.execute(
+                "SELECT d.id, d.filename, r.kind, r.payload FROM documents d JOIN results r ON r.document_id=d.id "
+                "WHERE r.kind IN ('artifact', 'extraction') ORDER BY d.created_at, d.id"
+            ).fetchall()
+        inputs = {}
+        for row in rows:
+            if row["kind"] == "artifact" or row["id"] not in inputs:
+                inputs[row["id"]] = {"id": row["id"], "filename": row["filename"], "artifact": json.loads(row["payload"])}
+        return list(inputs.values())
+
+    def answers(self):
+        with self.connection() as connection:
+            rows = connection.execute("SELECT * FROM answers").fetchall()
+        return {(row["patient_key"], row["question_id"]): {"answer": row["answer"], "answered_at": row["answered_at"]} for row in rows}
+
+    def save_answer(self, patient_key: str, question_id: str, answer: str | None, answered_at: str):
+        with self.lock, self.connection() as connection:
+            if answer is None:
+                connection.execute("DELETE FROM answers WHERE patient_key=? AND question_id=?", (patient_key, question_id))
+            else:
+                connection.execute(
+                    "INSERT OR REPLACE INTO answers VALUES (?, ?, ?, ?)", (patient_key, question_id, answer, answered_at)
+                )
 
     def ready(self):
         with self.connection() as connection:

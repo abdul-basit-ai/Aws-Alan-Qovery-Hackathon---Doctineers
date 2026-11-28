@@ -77,6 +77,10 @@ class Matching(StrictModel):
         return self
 
 
+class AnswerRequest(StrictModel):
+    answer: Literal["yes", "no", "unknown"]
+
+
 class ChatRequest(StrictModel):
     message: str = Field(min_length=1, max_length=8000)
     document_id: str | None = Field(default=None, max_length=36)

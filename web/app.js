@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const state = { token: "", connected: false, connecting: false, capabilities: {}, documents: [], selected: null, extraction: null, matching: null, selectionVersion: 0, sessionVersion: 0, chatVersion: 0, tab: "overview", uploading: false, chatting: false, loadingSelection: false, refreshing: false, queue: [], pendingDelete: null, deleting: false, clearingExtractions: null, chatController: null, extractionJob: null, artifactDownload: null, controllers: new Set() };
+const state = { token: "", connected: false, connecting: false, capabilities: {}, documents: [], selected: null, extraction: null, matching: null, selectionVersion: 0, sessionVersion: 0, chatVersion: 0, tab: "overview", uploading: false, chatting: false, loadingSelection: false, refreshing: false, queue: [], pendingDelete: null, deleting: false, clearingExtractions: null, chatController: null, extractionJob: null, artifactDownload: null, assessment: null, assessmentVersion: 0, answering: false, controllers: new Set() };
 const statusLabels = { awaiting_extraction: "Awaiting extraction", extracted: "Extracted", matched: "Evidence matched" };
 const assistantIntroduction = $("chat-messages").firstElementChild.cloneNode(true);
 
@@ -133,8 +133,10 @@ function resetChat() {
 
 function clearWorkspace() {
   for (const controller of state.controllers) controller.abort("workspace-change");
-  Object.assign(state, { documents: [], selected: null, extraction: null, matching: null, capabilities: {}, uploading: false, loadingSelection: false, refreshing: false, deleting: false, pendingDelete: null, clearingExtractions: null, extractionJob: null, artifactDownload: null, queue: [] });
+  Object.assign(state, { documents: [], selected: null, extraction: null, matching: null, capabilities: {}, uploading: false, loadingSelection: false, refreshing: false, deleting: false, pendingDelete: null, clearingExtractions: null, extractionJob: null, artifactDownload: null, assessment: null, answering: false, queue: [] });
   state.selectionVersion += 1;
+  state.assessmentVersion += 1;
+  renderAssessment();
   $("delete-dialog").close();
   $("clear-extractions-dialog").close();
   $("cancel-delete-button").disabled = false;
@@ -177,10 +179,11 @@ async function connect() {
     state.documents = payload.documents;
     setConnection(true, "Connected");
     $("extract-status").textContent = capabilities.extraction ? "Ready to extract" : "Awaiting integration";
-    $("match-status").textContent = capabilities.matching ? "Connected" : "Awaiting integration";
+    $("match-status").textContent = capabilities.assessment ? "Prevention rules active" : capabilities.matching ? "Connected" : "Awaiting integration";
     const welcomeNote = document.querySelector(".welcome-note");
     if (welcomeNote) welcomeNote.textContent = capabilities.extraction ? "Upload a PDF to extract its contents automatically. Review the sources before guideline matching." : "Extraction and guideline matching are awaiting integration.";
     renderDocuments();
+    loadAssessment();
     if (state.documents.length) await selectDocument(state.documents[0].id);
   } catch (error) {
     if (version !== state.sessionVersion || error.cancelled) return;
@@ -431,6 +434,148 @@ function renderMatching() {
   }
 }
 
+const assessmentTags = {
+  action_recommended: ["Action · Physician review pending", "critical"],
+  needs_information: ["Information needed", "pending"],
+  completed: ["Completed", "success"],
+  not_indicated: ["Not indicated", "success"]
+};
+const answerLabels = { yes: "Yes", no: "No", unknown: "Not sure" };
+
+function assessmentAvailable() { return state.connected && state.capabilities.assessment === true; }
+
+async function loadAssessment() {
+  if (!assessmentAvailable()) { renderAssessment(); return; }
+  const session = state.sessionVersion;
+  const version = ++state.assessmentVersion;
+  try {
+    const result = await request("/assessment");
+    if (session !== state.sessionVersion || version !== state.assessmentVersion) return;
+    state.assessment = result;
+    renderAssessment();
+  } catch (error) {
+    if (session !== state.sessionVersion || version !== state.assessmentVersion || error.cancelled) return;
+    if (error.status === 401 || error.status === 403) reportError(error);
+    else renderAssessment(friendlyError(error));
+  }
+}
+
+async function answerQuestion(patientKey, questionId, answer) {
+  if (state.answering || !assessmentAvailable()) return;
+  const session = state.sessionVersion;
+  state.answering = true;
+  renderAssessment();
+  try {
+    const result = await request(`/assessment/patients/${encodeURIComponent(patientKey)}/answers/${encodeURIComponent(questionId)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer }) });
+    if (session !== state.sessionVersion) return;
+    state.assessmentVersion += 1;
+    state.assessment = result;
+  } catch (error) {
+    if (session === state.sessionVersion) reportError(error);
+  } finally {
+    if (session === state.sessionVersion) { state.answering = false; renderAssessment(); }
+  }
+}
+
+function evidenceItem(evidence) {
+  const item = node("li");
+  if (evidence.source === "patient_answer") {
+    item.append(node("strong", "", "Patient answer to Mo"), node("div", "", `${answerLabels[evidence.answer] || evidence.answer} · ${new Date(evidence.answered_at).toLocaleString()}`));
+    return item;
+  }
+  item.append(node("strong", "", `${evidence.filename} · page ${evidence.source_page}${evidence.date ? ` · ${evidence.date}` : ""}`), node("blockquote", "source-quote", evidence.source_quote));
+  if (state.documents.some((entry) => entry.id === evidence.document_id)) {
+    const open = node("button", "source-jump", "Open document");
+    open.type = "button";
+    open.addEventListener("click", async () => { switchPanel("workspace"); selectTab("extraction"); await selectDocument(evidence.document_id, true); jumpToSource(evidence.source_page); });
+    item.append(open);
+  }
+  return item;
+}
+
+function recommendationCard(recommendation) {
+  const [label, tone] = assessmentTags[recommendation.status] || [recommendation.status, ""];
+  const result = card(recommendation.title, recommendation.rationale, recommendation.critical ? label : label.replace(" · Physician review pending", ""), tone);
+  result.dataset.rule = recommendation.id;
+  const computed = recommendation.computed || {};
+  if (computed.fib4 !== undefined) result.append(node("p", "small muted", `FIB-4 = ${computed.age} × AST ${computed.ast} / (platelets ${computed.platelets} × √ALT ${computed.alt}) = ${computed.fib4}`));
+  if (computed.t_score !== undefined) result.append(node("p", "small muted", `Lowest T-score on the latest densitometry: ${computed.t_score}`));
+  const details = node("details", "assessment-criteria");
+  details.append(node("summary", "", "Criteria and sources"));
+  const list = node("ul", "evidence-list");
+  for (const criterion of recommendation.criteria) {
+    const item = node("li");
+    item.append(node("strong", "", `${criterion.name}: ${criterion.status === "met" ? "found" : criterion.status === "not_met" ? "not present" : "unknown"}`));
+    if (criterion.note) item.append(node("div", "", criterion.note));
+    if (criterion.evidence.length) {
+      const sources = node("ul", "evidence-list");
+      for (const evidence of criterion.evidence) sources.append(evidenceItem(evidence));
+      item.append(sources);
+    }
+    list.append(item);
+  }
+  for (const guideline of recommendation.evidence) {
+    const item = node("li");
+    item.append(node("strong", "", guideline.guideline_id), node("div", "", guideline.citation));
+    list.append(item);
+  }
+  details.append(list);
+  result.append(details);
+  return result;
+}
+
+function questionCard(patient) {
+  const section = card("Mo needs to know", "Answers are saved for this patient and the check is recomputed immediately.", "Questions for the patient", "pending");
+  for (const question of patient.questions) {
+    const row = node("div", "assessment-question");
+    row.dataset.question = question.id;
+    row.append(node("p", "", question.text));
+    const choices = node("div", "assessment-choices");
+    for (const value of ["yes", "no", "unknown"]) {
+      const selected = value === "unknown" ? !question.answer : question.answer === value;
+      const button = node("button", `secondary-button${selected ? " selected" : ""}`, answerLabels[value]);
+      button.type = "button";
+      button.dataset.answer = value;
+      button.setAttribute("aria-pressed", String(selected));
+      button.disabled = state.answering;
+      button.addEventListener("click", () => answerQuestion(patient.patient_key, question.id, value));
+      choices.append(button);
+    }
+    row.append(choices);
+    section.append(row);
+  }
+  return section;
+}
+
+function renderAssessment(errorMessage = "") {
+  const panel = $("assessment-panel");
+  const content = $("assessment-content");
+  panel.hidden = !assessmentAvailable();
+  content.replaceChildren();
+  $("assessment-refresh").disabled = state.answering || !assessmentAvailable();
+  if (panel.hidden) return;
+  if (errorMessage) { content.append(card("Prevention check unavailable", errorMessage, "Unavailable", "pending")); return; }
+  if (!state.assessment) { content.append(node("p", "small muted", "Computing the prevention check...")); return; }
+  if (!state.assessment.patients.length) content.append(card("Waiting for an identified patient", "Extract documents that show the patient's name and date of birth. The rules combine every document of the same patient.", "No patient yet", "pending"));
+  for (const patient of state.assessment.patients) {
+    const identity = patient.identity;
+    const header = node("div", "assessment-patient");
+    header.append(node("strong", "", identity.name), node("span", "small muted", `${identity.age !== null ? `${identity.age} years · ` : ""}${patient.document_count} document${patient.document_count === 1 ? "" : "s"} combined`));
+    content.append(header);
+    if (patient.questions.length) content.append(questionCard(patient));
+    for (const recommendation of patient.recommendations) content.append(recommendationCard(recommendation));
+    if (patient.missing_data.length) {
+      const missing = card("Results to request", "These results are not in the documents and cannot be asked to the patient.", "Missing data", "pending");
+      const list = node("ul", "evidence-list");
+      for (const item of patient.missing_data) list.append(node("li", "", item.item));
+      missing.append(list);
+      content.append(missing);
+    }
+  }
+  if (state.assessment.unassigned_documents.length) content.append(node("p", "small muted", `${state.assessment.unassigned_documents.length} document(s) without a patient name and date of birth are not included.`));
+  content.append(node("p", "small muted assessment-disclaimer", state.assessment.disclaimer));
+}
+
 async function extractDocument() {
   const selected = state.selected;
   if (!selected || !state.connected || state.capabilities.extraction !== true || state.extractionJob || state.uploading || state.loadingSelection || state.deleting || state.clearingExtractions) return;
@@ -456,6 +601,7 @@ async function extractDocument() {
       renderDocuments();
     }
     if (job.session !== state.sessionVersion || state.extractionJob !== job) return;
+    loadAssessment();
     showNotice(loaded ? `Extraction saved for “${job.filename}”. Review its warnings and source text before using the observations. Previous guideline matches have been cleared.` : `Extraction saved for “${job.filename}”, but its displayed results were not refreshed. Select the document and use Refresh before continuing.`, loaded ? "success" : "info");
   } catch (error) {
     if (job.session !== state.sessionVersion || state.extractionJob !== job || error.cancelled) return;
@@ -541,6 +687,7 @@ async function refreshDocuments() {
       }
     }
     renderDocuments();
+    loadAssessment();
   } catch (error) { if (session === state.sessionVersion) reportError(error); }
   finally {
     if (session === state.sessionVersion) {
@@ -602,6 +749,7 @@ async function extractUploadedItem(item, uploaded, session) {
     if (session !== state.sessionVersion || state.extractionJob !== job) return;
     state.documents = state.documents.map((entry) => entry.id === updated.id ? updated : entry);
     renderDocuments();
+    loadAssessment();
     if (state.selected?.id === uploaded.id) await selectDocument(uploaded.id);
   } finally {
     if (session === state.sessionVersion && state.extractionJob === job) {
@@ -785,6 +933,7 @@ async function deleteDocument() {
       if (state.documents.length) await selectDocument(state.documents[0].id, true);
     }
     renderDocuments();
+    loadAssessment();
     showNotice(`“${selected.filename}” and its saved results were deleted.`, "success");
   } catch (error) {
     if (session === state.sessionVersion) { $("delete-dialog").close(); reportError(error); }
@@ -905,6 +1054,7 @@ $("clear-search-button").addEventListener("click", () => { $("document-search").
 $("file-input").addEventListener("change", (event) => uploadFiles(event.target.files));
 $("welcome-upload").addEventListener("click", () => $("file-input").click());
 $("refresh-button").addEventListener("click", refreshDocuments);
+$("assessment-refresh").addEventListener("click", loadAssessment);
 $("cancel-queue-button").addEventListener("click", cancelPendingUploads);
 $("clear-extractions-button").addEventListener("click", openClearExtractionsDialog);
 $("cancel-clear-extractions").addEventListener("click", () => $("clear-extractions-dialog").close());

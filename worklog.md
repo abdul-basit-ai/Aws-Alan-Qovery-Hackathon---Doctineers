@@ -6,6 +6,8 @@ Build the patient account experience around the reusable extraction pipeline and
 
 ## Current instructions
 
+- Latest request: reduce signup password minimum from12 to4 characters, push to main, and do not deploy. Future Qovery deployments require an explicit user request; prior deployment authorization is complete.
+
 - User requests minimal test runs to save time. Existing targeted checks have passed; finish only deployment persistence verification and documentation, with no repeated full suite.
 
 - During deployment user requested one-button removal of all account PDFs. Add confirmed Delete all documents in Documents/Profile, remove original PDFs plus derived results and answers, preserve account/manual profile, and include it in this deployment. Never invoke it against the user account during development.
@@ -39,6 +41,8 @@ Build the patient account experience around the reusable extraction pipeline and
 
 ## Owners
 
+- Password minimum update: root owns API validation, signup UI/hint, two focused checks and Git publication; no active peer or deployment lane.
+
 - Deployment: root owns Qovery configuration/secrets/deploy, docs/worklog/Git and final verification. pdf_ingestion owns read-only runtime readiness review and ignored public patient smoke verifier only; no overlapping infrastructure writes.
 
 - Prevention positioning copy: root owns web/index.html, web/app.js, docs/ui.md, the existing test assertion update in tests/test_ui.py and worklog; no parallel lane is needed for this bounded wording update.
@@ -58,6 +62,8 @@ Build the patient account experience around the reusable extraction pipeline and
 - Prevention rules: Juliette's session owns app/prevention.py, tests/test_prevention.py, the assessment endpoints/answers table and the Prevention check panel (web/index.html, web/app.js, web/styles.css additions). Merged from feat/prevention-rules as 06aaefa on renewed explicit authorization; clinical logic is preserved in the patient redesign.
 
 ## Unfinished work
+
+- [x] Implement the four-character password minimum and pass focused API/browser signup checks; publish to main without deployment.
 
 - [x] Align visible and dynamic UI wording with the Proactive Prevention Care Agent pitch and validate responsive copy.
 
@@ -219,3 +225,7 @@ Build the patient account experience around the reusable extraction pipeline and
 
 - Deployment finished at https://z85bc093c-z71d7918a-gtw.z3bfa4a28.rustrocks.me. Controlled restart succeeded and preserved the synthetic account/session, manual profile, two PDFs and extractions. Public-browser cancel/confirm bulk deletion and logout passed; only synthetic test PDFs were removed. Deployed worker Claude endpoint returned HTTP200, READY, claude-sonnet. An initial incorrect /chat route returned405 without invoking the model; the correct route is /api/v1/agent/chat.
 - Final documentation and teammate archive refreshed without application changes or repeated test suites. Auto-deploy and PR previews remain disabled; the deployed application code is61f4bbc, while the final documentation commit is newer. Challenge submissions, jury-facing Claude demonstration and PR preview evidence remain outstanding.
+
+- Updated signup validation and browser hint/minLength to4..128 characters per user request. Existing passwords, hashes and login behavior are preserved. Only the password boundary/login check and existing signup browser case will run; no full suite or Qovery action.
+
+- Both focused tests passed in7seconds: API rejects3/129 characters and accepts signup/login with4; actual browser signup accepts4. No full suite ran. Main publication includes only the password change, focused tests and this worklog; Qovery remains on its previously deployed revision.

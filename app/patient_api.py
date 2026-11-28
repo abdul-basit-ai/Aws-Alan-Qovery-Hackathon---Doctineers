@@ -33,7 +33,7 @@ class LoginPayload(PrivatePayload):
 
 class SignupPayload(LoginPayload):
     name: Name
-    password: str = Field(min_length=12, max_length=128)
+    password: str = Field(min_length=4, max_length=128)
 
 
 class ProfilePatch(PrivatePayload):

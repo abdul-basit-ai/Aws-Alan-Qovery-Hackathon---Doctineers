@@ -195,13 +195,13 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         self.page.locator("#signup-tab").click()
         self.page.locator("#signup-name").fill("New Example")
         self.page.locator("#auth-username").fill("new.example")
-        self.page.locator("#auth-password").fill("synthetic-password-123")
+        self.page.locator("#auth-password").fill("demo")
         self.page.locator("#auth-submit").click()
         expect(self.page.locator("#app-screen")).to_be_visible()
         expect(self.page.locator("#summary-documents")).to_have_text("0")
         expect(self.page.locator("#recommendations-list")).to_contain_text("Start by adding")
         body = json.loads(next(call[3] for call in self.calls if call[1] == "/auth/signup"))
-        self.assertEqual(body, {"username": "new.example", "name": "New Example", "password": "synthetic-password-123"})
+        self.assertEqual(body, {"username": "new.example", "name": "New Example", "password": "demo"})
         self.assertEqual(self.page.evaluate("localStorage.length + sessionStorage.length"), 0)
 
     def test_dashboard_sources_open_original_page_and_evidence(self):

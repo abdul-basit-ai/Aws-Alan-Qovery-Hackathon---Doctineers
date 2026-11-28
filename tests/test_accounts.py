@@ -89,6 +89,18 @@ class AccountTests(unittest.TestCase):
         self.assertIn("Max-Age=0", logout.headers["set-cookie"])
         self.assertEqual(self.client.get(SESSION, headers={"Cookie": f"{SESSION_COOKIE}={second}"}).status_code, 401)
 
+    def test_four_character_password_signup_and_login(self):
+        payload = {"username": "short.password", "name": "Example Name", "password": "abc"}
+        self.assertEqual(self.client.post(SIGNUP, json=payload).status_code, 422)
+        payload["password"] = "x" * 129
+        self.assertEqual(self.client.post(SIGNUP, json=payload).status_code, 422)
+        payload["password"] = "demo"
+        signup = self.client.post(SIGNUP, json=payload)
+        self.assertEqual(signup.status_code, 201, signup.text)
+        self.assertEqual(self.client.post(LOGOUT, headers={"X-CSRF-Token": signup.json()["csrf_token"]}).status_code, 204)
+        login = self.client.post(LOGIN, json={"username": payload["username"], "password": "demo"})
+        self.assertEqual(login.status_code, 200, login.text)
+
     def test_expired_sessions_and_repeated_failed_logins_are_bounded(self):
         self.signup()
         with self.app.state.accounts.connection() as connection:

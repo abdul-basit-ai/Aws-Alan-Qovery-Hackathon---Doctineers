@@ -52,7 +52,7 @@ function setAuthMode(mode) {
   $("auth-title").textContent=signup?"Start your prevention journey":"Welcome back";
   $("auth-description").textContent=signup?"Create an account and add your records so Mo can identify prevention opportunities.":"Sign in to review your prevention insights and next steps.";
   $("signup-name-group").hidden=!signup; $("signup-name").required=signup; $("password-hint").hidden=!signup;
-  $("auth-password").minLength=signup?12:1; $("auth-password").autocomplete=signup?"new-password":"current-password";
+  $("auth-password").minLength=signup?4:1; $("auth-password").autocomplete=signup?"new-password":"current-password";
   $("auth-submit").textContent=signup?"Create account":"Sign in";
   $("auth-error").hidden=true;
   document.querySelectorAll("[data-auth-mode]").forEach(item=>{const selected=item.dataset.authMode===mode; item.setAttribute("aria-selected",selected); item.tabIndex=selected?0:-1;});

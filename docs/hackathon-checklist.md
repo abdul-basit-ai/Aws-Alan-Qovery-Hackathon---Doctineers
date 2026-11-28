@@ -16,7 +16,7 @@ Thryve is excluded at the user's request. It is optional and is not one of the t
 | Region / cluster state | `eu-west-3` / `DEPLOYED` |
 | Git source | `abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers`, `main` |
 | Local verification | 67 tests passed including 20 browser workflows; all 20 demo PDFs independently checked, including fresh renamed uploads through the runtime pipeline. Existing teammate data is preserved. Live gateway chat previously returned HTTP 200 and READY with claude-sonnet |
-| Prepared integration | [Draft PR #1](https://github.com/abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers/pull/1), branch `feat/mo-workspace-experience`; contains extraction and UI improvements, not yet merged |
+| Integrated source | Extraction and UI improvements from [PR #1](https://github.com/abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers/pull/1) are integrated into `main` at the user's request |
 
 The CLI is authenticated in the approved host execution context. The earlier unauthenticated result came from the restricted execution context and is superseded. No custom organization skill preset applies. The infrastructure Blueprint catalog was inspected; no separate managed database or bucket is needed for the current single-instance SQLite design.
 
@@ -32,7 +32,7 @@ The CLI is authenticated in the approved host execution context. The earlier una
 - Verify Qovery's Git-provider access to this repository. Connected GitHub access in the coding tool does not establish Qovery's GitHub authorization.
 - Build, deploy, watch readiness, and exercise upload, document persistence and Claude from the public URL.
 
-This is a prepared plan; no service or deployment has been created. Firstbuild is production, so review this concrete plan before executing production changes. Local extraction is complete on the feature branch; select that revision or merge the reviewed PR before deploying the new extraction experience. Guideline integration remains pending.
+This is a prepared plan; no service or deployment has been created. Firstbuild is production, so review this concrete plan before executing production changes. Local extraction and the improved upload workspace are integrated into main. Guideline integration remains pending.
 
 ## Challenge 01: Live on Qovery
 
@@ -56,8 +56,8 @@ Keep the coding and application credentials separate. The event reserves 30 doll
 
 - [ ] Verify Qovery's Git integration can receive pull-request events.
 - [ ] Enable pull-request preview environments for this application.
-- [x] Open a reviewable PR: draft PR #1 contains the integrated PDF extraction and workspace improvements.
-- [ ] Mark the demonstration PR ready when integration review is complete and verify that Qovery deploys its preview environment.
+- [x] Open a reviewable PR: PR #1 contains the PDF extraction and workspace improvements, subsequently integrated into main at the user's request.
+- [ ] After preview integration is enabled, open a subsequent demonstration PR and verify that Qovery deploys its preview environment. PR #1 had no preview environment.
 - [ ] Verify the preview URL works with separate preview storage.
 - [ ] Submit the preview-environment Console link and the GitHub PR link in team space. Retain the preview URL for the demo.
 

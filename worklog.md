@@ -48,7 +48,7 @@ Build the patient account experience around the reusable extraction pipeline and
 ## Unfinished work
 
 - [x] Apply Alan-inspired typography, lilac/cream palette, spacing, original illustration and polished layouts across all four screens.
-- [ ] Verify existing browser journeys and desktop/mobile visuals, then publish to main.
+- [x] Verify existing browser journeys and desktop/mobile visuals, then publish to main.
 
 - [x] Implement document intake, processing status and explicit extraction/matching integration contracts.
 - [x] Implement agent UI against the API.
@@ -187,3 +187,5 @@ Build the patient account experience around the reusable extraction pipeline and
 - All11 enabled browser journeys pass, including a new check distinguishing met/not_met/missing-evidence symbols and text labels. Root reviewed desktop auth/dashboard and mobile criterion screenshots. QA checked1440/390/320 layouts and caught one320px summary-label wrap and a slightly low-contrast suggestion label; bounded corrections are being verified. JavaScript syntax, unique HTML IDs and no-comment checks pass.
 
 - Fixed the final narrow summary-label wrap and suggestion-label contrast. Publication includes only web/index.html, web/styles.css, web/app.js, tests/test_ui.py, docs/ui.md and worklog; no backend, live-data, credential or guideline changes. Main app serves these static changes immediately without a restart.
+
+- Published6a49105 to origin/main. Final QA confirmed all11 browser journeys and15 visual states at1440/390/320px; no sampled low-contrast text, small supporting type or horizontal overflow remained. All320px summary labels fit their cards. No backend restart or data change was required.

@@ -13,14 +13,14 @@ Peers coordinate directly on interfaces and escalate ownership changes to root. 
 
 ## Accounts and requests
 
-- POST /api/v1/auth/signup with {username, name, password}; POST /api/v1/auth/login with {username, password}; GET /api/v1/auth/session. Successful responses return {user: {id, username, name}, csrf_token} and establish or read an opaque HttpOnly session cookie. Session lookup without a valid session returns 401.
+- POST /api/v1/auth/signup with {username, name, password, role?}; passwords are4..128characters and role is patient(default) or doctor; POST /api/v1/auth/login with {username, password}; GET /api/v1/auth/session. Successful responses return {user: {id, username, name, role}, csrf_token} and establish or read an opaque HttpOnly session cookie. Session lookup without a valid session returns 401.
 - POST /api/v1/auth/logout revokes the session and expires the cookie, returning 204. Authenticated mutations send X-CSRF-Token from the session response. Signup/login enforce same-origin requests and JSON bodies. No credentials in browser storage.
 - Sessions expire after 24 hours and are stored as token hashes. Passwords use salted PBKDF2-HMAC-SHA256 with at least 600,000 iterations, constant-time verification and bounded input. Secure cookies outside development, SameSite=Lax, basic bounded login throttling.
 - New account data lives under DATA_DIR/accounts/{uuid}/ using the existing Store implementation. Legacy workspace data remains in DATA_DIR and is not automatically assigned to any account. Production legacy worker routes still require APP_API_TOKEN.
 
 ## Patient API
 
-All /api/v1/patient routes require the session cookie, enforce account ownership and use that account's Store only. JSON and status semantics follow the legacy API unless specified.
+All /api/v1/patient routes require a patient-role session cookie, enforce account ownership and use that account's Store only. JSON and status semantics follow the legacy API unless specified.
 
 - GET /documents -> {documents: [...]} and POST /documents (multipart file) -> document201. UI follows upload with POST /documents/{id}/extract.
 - DELETE /documents -> {documents_deleted: N} permanently removes all original PDFs, extracted results and prevention answers in the signed-in account. Requires CSRF, preserves the account and manual profile, and invalidates in-flight extraction/answer writes. The UI requires confirmation. Interrupted physical file cleanup retries on the next store initialization.
@@ -49,3 +49,7 @@ Documents offers multiple PDF upload, per-file upload/extraction state, original
 ## Implementation references
 
 [OWASP password storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) supports the selected PBKDF2 work factor. [Starlette response documentation](https://starlette.dev/responses/) defines HttpOnly, Secure and SameSite cookie options. These are implementation references, not claims of a completed security audit.
+
+## Doctor reviews
+
+The [doctor review contract](doctor-review-contract.md) extends this interface with patient-selected care-team assignment, a doctor-only inbox and evidence access, and versioned clinician decisions. Existing accounts migrate to patient without changing credentials or documents. The base view helpers preserve raw clinical rules; the review service overlays the current clinician decision for API presentation. Current decisions move items to routine or dismissed when appropriate, retain original model reasoning, and expose the doctor comment and date. Source/profile/answer changes invalidate old decisions.

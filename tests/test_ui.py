@@ -46,6 +46,12 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         self.extractions = {DOCUMENT["id"]: copy.deepcopy(EXTRACTION)}
         self.profile = copy.deepcopy(PROFILE)
         self.authenticated = True
+        self.role = "patient"
+        self.assigned_doctor = None
+        self.review_decision = None
+        self.review_version = "synthetic-v1"
+        self.fail_review_conflict = False
+        self.doctor_expired = False
         self.calls = []
         self.fail_extract = False
         self.review_extract = False
@@ -69,7 +75,20 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
 
     def dashboard(self):
         has_results = bool(self.extractions)
-        return {"profile": self.profile, "summary": {"documents_total": len(self.documents), "documents_extracted": len(self.extractions), "recommendations": int(has_results), "needs_review": int(has_results)}, "recommendations": [copy.deepcopy(RECOMMENDATION)] if has_results else [], "questions": [{"id": "synthetic-question", "text": "Is this synthetic detail correct?", "answer": None, "patient_key": "synthetic-patient", "patient_name": "Alex Example"}] if has_results else [], "warnings": ["Synthetic source needs verification."] if has_results else [], "generated_at": "2026-11-28T10:00:00Z"}
+        dismissed = self.review_decision and self.review_decision["decision"] == "dismissed"
+        return {"profile": self.profile, "care_team": {"doctor": self.assigned_doctor}, "summary": {"documents_total": len(self.documents), "documents_extracted": len(self.extractions), "recommendations": int(has_results and not dismissed), "needs_review": int(has_results and not self.review_decision)}, "recommendations": [self.recommendation()] if has_results else [], "questions": [{"id": "synthetic-question", "text": "Is this synthetic detail correct?", "answer": None, "patient_key": "synthetic-patient", "patient_name": "Alex Example"}] if has_results else [], "warnings": ["Synthetic source needs verification."] if has_results else [], "generated_at": "2026-11-28T10:00:00Z"}
+
+    def recommendation(self):
+        result = {**copy.deepcopy(RECOMMENDATION), "review_key": "synthetic-review-key", "evidence_version": self.review_version, "clinical_review": self.review_decision}
+        if self.review_decision:
+            decision = self.review_decision["decision"]
+            result.update(model_critical=True, model_status=result["status"], model_severity=result["severity"], review_status="reviewed")
+            if decision != "critical":
+                result.update(critical=False, severity=decision, status="dismissed" if decision == "dismissed" else "recommended")
+        return result
+
+    def review(self, decision="routine", comment="Synthetic doctor feedback."):
+        return {"decision": decision, "comment": comment, "doctor": {"id": "synthetic-doctor", "name": "Dr Example"}, "reviewed_at": "2026-11-28T12:00:00Z"}
 
     def fulfill(self, route, payload=None, status=200):
         route.fulfill(status=status, content_type="application/json", body="" if status == 204 else json.dumps(payload))
@@ -80,19 +99,42 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         method = request.method
         self.calls.append((method, path, request.headers, request.post_data if "multipart" not in request.headers.get("content-type", "") else None))
         if path == "/auth/session":
-            self.fulfill(route, {"user": {"id": "synthetic-user", "name": self.profile["name"], "username": "alex.test"}, "csrf_token": "synthetic-csrf"} if self.authenticated else {"detail": "Not signed in"}, 200 if self.authenticated else 401)
+            self.fulfill(route, {"user": {"id": "synthetic-user", "name": self.profile["name"], "username": "alex.test", "role": self.role}, "csrf_token": "synthetic-csrf"} if self.authenticated else {"detail": "Not signed in"}, 200 if self.authenticated else 401)
             return
         if path in {"/auth/signup", "/auth/login"}:
             self.authenticated = True
             if path.endswith("signup"):
                 self.profile["name"] = request.post_data_json["name"]
-            self.fulfill(route, {"user": {"id": "synthetic-user", "name": self.profile["name"], "username": "alex.test"}, "csrf_token": "synthetic-csrf"}, 201 if path.endswith("signup") else 200)
+                self.role = request.post_data_json.get("role", "patient")
+            self.fulfill(route, {"user": {"id": "synthetic-user", "name": self.profile["name"], "username": "alex.test", "role": self.role}, "csrf_token": "synthetic-csrf"}, 201 if path.endswith("signup") else 200)
             return
         if method != "GET":
             self.assertEqual(request.headers.get("x-csrf-token"), "synthetic-csrf")
         if path == "/auth/logout":
             self.authenticated = False
             self.fulfill(route, status=204)
+        elif path == "/patient/doctors":
+            self.fulfill(route, {"doctors": [{"id": "synthetic-doctor", "name": "Dr Example", "username": "doctor.example"}]})
+        elif path == "/patient/care-team":
+            if method == "PUT":
+                self.assigned_doctor = {"id": "synthetic-doctor", "name": "Dr Example", "username": "doctor.example"} if request.post_data_json["doctor_id"] else None
+            self.fulfill(route, {"doctor": self.assigned_doctor})
+        elif path == "/doctor/reviews":
+            if self.doctor_expired:
+                self.fulfill(route, {"detail": "Session expired"}, 401)
+            else:
+                self.fulfill(route, {"reviews": [{"patient": {"id": "synthetic-patient-account", "name": "Alex Example", "username": "alex.test"}, "recommendation": self.recommendation()}], "summary": {"pending": int(not self.review_decision), "reviewed": int(bool(self.review_decision))}})
+        elif path.startswith("/doctor/patients/") and path.endswith("/file"):
+            route.fulfill(status=200, content_type="application/pdf", body=b"%PDF-1.4\n%%EOF")
+        elif path.startswith("/doctor/patients/") and "/reviews/" in path:
+            payload = request.post_data_json
+            if self.fail_review_conflict:
+                self.review_version = "synthetic-v2"
+                self.fulfill(route, {"detail": "Evidence changed"}, 409)
+            else:
+                self.assertEqual(payload["evidence_version"], self.review_version)
+                self.review_decision = self.review(payload["decision"], payload["comment"])
+                self.fulfill(route, {"review": self.review_decision})
         elif path == "/patient/documents" and method == "GET":
             self.fulfill(route, {"documents": self.documents})
         elif path == "/patient/documents" and method == "DELETE":
@@ -170,7 +212,7 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         self.page.goto(self.base_url)
         expect(self.page.locator("#app-screen" if self.authenticated else "#auth-screen")).to_be_visible()
         if self.authenticated:
-            expect(self.page.locator("#dashboard-loading")).to_be_hidden()
+            expect(self.page.locator("#doctor-loading" if self.role == "doctor" else "#dashboard-loading")).to_be_hidden()
 
     def documents_tab(self):
         self.page.locator("#tab-documents").click()
@@ -201,14 +243,14 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         expect(self.page.locator("#summary-documents")).to_have_text("0")
         expect(self.page.locator("#recommendations-list")).to_contain_text("Start by adding")
         body = json.loads(next(call[3] for call in self.calls if call[1] == "/auth/signup"))
-        self.assertEqual(body, {"username": "new.example", "name": "New Example", "password": "demo"})
+        self.assertEqual(body, {"username": "new.example", "name": "New Example", "password": "demo", "role": "patient"})
         self.assertEqual(self.page.evaluate("localStorage.length + sessionStorage.length"), 0)
 
     def test_dashboard_sources_open_original_page_and_evidence(self):
         self.start()
         expect(self.page.locator("#recommendations-list")).to_contain_text("Clinical review: pending")
         self.assertNotIn("%", self.page.locator("#recommendations-list").inner_text())
-        self.page.locator(".recommendation-details summary").click()
+        self.page.locator(".recommendation-details > summary").click()
         expect(self.page.locator(".recommendation-details")).to_contain_text("Synthetic guideline citation")
         expect(self.page.locator(".source-quote")).to_have_text(SOURCE["source_quote"])
         self.page.locator(".recommendation-card .source-link").first.click()
@@ -238,7 +280,8 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
                     for index, (state, _) in enumerate(states, start=1)]
         with patch.dict(RECOMMENDATION, {"criteria": criteria}):
             self.start()
-            self.page.locator(".recommendation-details summary").click()
+            self.page.locator(".recommendation-details > summary").click()
+            self.page.locator(".criteria-group > summary").click()
             marks = []
             for index, (state, label) in enumerate(states, start=1):
                 row = self.page.locator(f'.criterion-row[data-state="{state}"]')
@@ -257,6 +300,36 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         expect(self.page.locator("#library-count")).to_have_text("2 files")
         calls = [(method, path) for method, path, _, _ in self.calls if method == "POST"]
         self.assertEqual(calls, [("POST", "/patient/documents"), ("POST", "/patient/documents/synthetic-upload-1/extract")])
+
+    def test_why_starts_with_guideline_then_compact_report_excerpts(self):
+        from app.prevention import LIVER_GUIDELINE
+        narrative = "Médicaux : Asthme persistant léger ; diabète de type 2. " + "Extrait synthétique conservé pour ce test. " * 12
+        history = {**SOURCE, "source_quote": narrative}
+        additional = {**SOURCE, "source_quote": "Synthetic additional ALT value: 23."}
+        with patch.dict(RECOMMENDATION, {"evidence": [copy.deepcopy(LIVER_GUIDELINE)], "sources": [SOURCE, history, history, additional]}):
+            self.start()
+            why = self.page.locator(".recommendation-details")
+            why.locator(":scope > summary").click()
+            first = why.locator(":scope > .guideline-list")
+            expect(first).to_have_text(LIVER_GUIDELINE["citation"])
+            self.assertEqual(first.evaluate("element => element.previousElementSibling.tagName"), "SUMMARY")
+            previews = why.locator(".report-excerpts > .report-excerpt")
+            expect(previews).to_have_count(2)
+            expect(previews.first.locator(":scope > .source-quote")).to_contain_text("Médicaux : Asthme persistant léger")
+            self.assertLessEqual(len(previews.first.locator(":scope > .source-quote").inner_text()), 261)
+            expect(why.locator(".criteria-group")).not_to_have_attribute("open", "")
+            expect(why.locator(".criteria-list")).not_to_be_visible()
+            expect(why.locator(".additional-evidence > summary")).to_have_text("More report evidence (1)")
+            expect(why.locator(".additional-evidence .report-excerpt")).not_to_be_visible()
+            full = previews.first.locator(".full-report-quote")
+            full.locator("summary").click()
+            expect(full.locator(".source-quote")).to_have_text(narrative.strip())
+            full.locator("summary").click()
+            self.page.screenshot(path=str(self.output / "compact-why-desktop.png"), full_page=True)
+            self.page.set_viewport_size({"width": 390, "height": 844})
+            source = previews.first.locator(":scope > .source-link")
+            self.assertEqual(source.evaluate("element => getComputedStyle(element).fontSize"), "12px")
+            self.page.screenshot(path=str(self.output / "compact-why-mobile.png"), full_page=True)
 
     def test_failed_extraction_preserves_pdf_and_manual_retry(self):
         self.fail_extract = True
@@ -395,6 +468,102 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         expect(self.page.locator("#view-profile")).to_be_visible()
         self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
         self.page.screenshot(path=str(self.output / "profile-mobile.png"), full_page=True)
+
+    def test_doctor_signup_and_login_use_stored_role(self):
+        self.authenticated = False
+        self.start()
+        self.page.locator("#signup-tab").click()
+        self.page.locator("#signup-role").select_option("doctor")
+        self.page.locator("#signup-name").fill("Dr Example")
+        self.page.locator("#auth-username").fill("doctor.example")
+        self.page.locator("#auth-password").fill("demo")
+        self.page.locator("#auth-submit").click()
+        expect(self.page.locator("#doctor-screen")).to_be_visible()
+        expect(self.page.locator(".doctor-review-card")).to_have_count(1)
+        expect(self.page.locator("#patient-navigation")).not_to_be_visible()
+        body = next(json.loads(call[3]) for call in self.calls if call[1] == "/auth/signup")
+        self.assertEqual(body["role"], "doctor")
+        self.assertFalse(any(path.startswith("/patient") for _, path, _, _ in self.calls))
+        self.page.locator("#logout-button").click()
+        expect(self.page.locator("#auth-screen")).to_be_visible()
+        self.page.locator("#login-tab").click()
+        self.page.locator("#auth-password").fill("demo")
+        self.page.locator("#auth-submit").click()
+        expect(self.page.locator("#doctor-screen")).to_be_visible()
+        login = next(json.loads(call[3]) for call in self.calls if call[1] == "/auth/login")
+        self.assertNotIn("role", login)
+
+    def test_patient_care_team_feedback_and_dismissed_placement(self):
+        self.start()
+        expect(self.page.locator("#care-team-guidance")).to_contain_text("Choose a doctor")
+        self.page.locator("#tab-profile").click()
+        self.page.locator("#profile-name").fill("Unsaved patient draft")
+        self.page.locator("#care-team-doctor").select_option("synthetic-doctor")
+        self.page.locator("#care-team-save").click()
+        expect(self.page.locator("#care-team-status")).to_contain_text("Assigned to Dr Example")
+        expect(self.page.locator("#profile-name")).to_have_value("Unsaved patient draft")
+        expect(self.page.locator("#refresh-button")).to_be_enabled()
+        self.review_decision = self.review("routine", "Routine follow-up is appropriate.")
+        self.page.locator("#tab-dashboard").click()
+        self.page.locator("#refresh-button").click()
+        expect(self.page.locator("#recommendations-list .clinical-review-feedback")).to_contain_text("Routine follow-up is appropriate.")
+        expect(self.page.locator("#recommendations-list .status-badge")).to_have_text("Routine")
+        expect(self.page.locator("#summary-review")).to_have_text("0")
+        self.review_decision = self.review("dismissed", "This finding was wrongly flagged.")
+        self.page.locator("#refresh-button").click()
+        expect(self.page.locator("#dismissed-section")).to_be_visible()
+        expect(self.page.locator("#dismissed-recommendations .clinical-review-feedback")).to_contain_text("This finding was wrongly flagged.")
+        expect(self.page.locator("#recommendations-list .recommendation-card")).to_have_count(0)
+        expect(self.page.locator("#summary-recommendations")).to_have_text("0")
+        self.page.locator("#tab-profile").click()
+        expect(self.page.locator("#profile-name")).to_have_value("Unsaved patient draft")
+        self.page.locator("#care-team-doctor").select_option("")
+        self.page.locator("#care-team-save").click()
+        expect(self.page.locator("#care-team-status")).to_contain_text("No doctor assigned")
+
+    def test_doctor_review_draft_conflict_routine_and_dismissed(self):
+        self.role = "doctor"
+        self.start()
+        card = self.page.locator(".doctor-review-card")
+        card.locator("select[name=decision]").select_option("routine")
+        card.locator("textarea[name=comment]").fill("Keep this review draft.")
+        self.page.locator("#doctor-refresh").click()
+        expect(card.locator("textarea[name=comment]")).to_have_value("Keep this review draft.")
+        expect(card.locator(".review-submit")).to_be_enabled()
+        self.fail_review_conflict = True
+        card.locator(".review-submit").click()
+        expect(card.locator(".review-error")).to_contain_text("evidence changed")
+        expect(card.locator(".review-submit")).to_be_disabled()
+        expect(card.locator("textarea[name=comment]")).to_have_value("Keep this review draft.")
+        self.fail_review_conflict = False
+        self.page.get_by_role("button", name="I have reviewed the latest evidence").click()
+        card.locator(".review-submit").click()
+        expect(self.page.locator("#doctor-summary")).to_have_text("0 awaiting review · 1 reviewed")
+        self.page.locator("#doctor-filter").select_option("reviewed")
+        expect(card.locator(".clinical-review-feedback")).to_contain_text("Keep this review draft.")
+        card.locator("select[name=decision]").select_option("dismissed")
+        card.locator("textarea[name=comment]").fill("No longer indicated after source review.")
+        card.locator(".review-submit").click()
+        expect(card.locator(".clinical-review-feedback")).to_contain_text("No longer indicated after source review.")
+        self.assertEqual(self.review_decision["decision"], "dismissed")
+        self.page.screenshot(path=str(self.output / "doctor-reviewed-desktop.png"), full_page=True)
+
+    def test_doctor_evidence_and_expired_session_clear_private_state(self):
+        self.role = "doctor"
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.start()
+        self.page.locator(".doctor-review-card .source-link").first.click()
+        expect(self.page.locator("#doctor-pdf-viewer")).to_have_attribute("src", "/api/v1/doctor/patients/synthetic-patient-account/documents/synthetic-labs/file#page=2")
+        self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
+        self.page.locator("#doctor-close-evidence").click()
+        self.page.locator(".doctor-review-card textarea").fill("Private draft")
+        self.page.screenshot(path=str(self.output / "doctor-inbox-mobile.png"), full_page=True)
+        self.doctor_expired = True
+        self.page.locator("#doctor-refresh").click()
+        expect(self.page.locator("#auth-screen")).to_be_visible()
+        expect(self.page.locator("#doctor-reviews")).to_be_empty()
+        expect(self.page.locator("#doctor-pdf-viewer")).to_have_attribute("src", "about:blank")
+        expect(self.page.locator("#auth-error")).to_contain_text("session expired")
 
 
 if __name__ == "__main__":

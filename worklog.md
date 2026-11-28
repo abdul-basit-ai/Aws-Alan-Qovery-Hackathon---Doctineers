@@ -2,9 +2,15 @@
 
 ## Goal
 
-Build the patient account experience around the reusable extraction pipeline and integrated teammate prevention rules: signup/login, editable/evidence-sourced demographics, original PDF library and an all-document recommendation dashboard with linked evidence and concise explanations. Preserve the shared synthetic handoff and deployment foundation.
+Extend the patient prevention workspace with doctor accounts, patient-directed clinical-review sharing, a doctor inbox and evidence-linked comments/decisions. Preserve extraction, patient data, teammate rules and handoff. Publish to main without deploying until explicitly requested.
 
 ## Current instructions
+
+- Make Why this recommendation concise: existing FIB-4 guideline/formula text first, then relevant verbatim report excerpts; collapse detailed criteria/additional evidence and retain smaller source links. No clinical-rule changes. Frontend owner notified directly.
+
+- Reduce supporting-document label/link typography in patient and doctor recommendation cards; keep source links clickable and underlined. Frontend owner notified directly.
+
+- Add signed-in doctor accounts, assigned clinical-review inbox, clinician comments and critical/routine/wrongly-flagged decisions visible to the patient. Routine decisions move recommendations out of clinical-review priority. Push completed work to main; do not deploy without a new explicit request.
 
 - Latest request: reduce signup password minimum from12 to4 characters, push to main, and do not deploy. Future Qovery deployments require an explicit user request; prior deployment authorization is complete.
 
@@ -41,6 +47,8 @@ Build the patient account experience around the reusable extraction pipeline and
 
 ## Owners
 
+- Doctor review: root assembles docs/worklog/Git and integrated verification; pdf_ingestion owns accounts/patient API/new review service and targeted backend tests; api owns web files and targeted UI tests. Shared interface: docs/doctor-review-contract.md. Peers coordinate directly, with no overlapping writes.
+
 - Password minimum update: root owns API validation, signup UI/hint, two focused checks and Git publication; no active peer or deployment lane.
 
 - Deployment: root owns Qovery configuration/secrets/deploy, docs/worklog/Git and final verification. pdf_ingestion owns read-only runtime readiness review and ignored public patient smoke verifier only; no overlapping infrastructure writes.
@@ -62,6 +70,9 @@ Build the patient account experience around the reusable extraction pipeline and
 - Prevention rules: Juliette's session owns app/prevention.py, tests/test_prevention.py, the assessment endpoints/answers table and the Prevention check panel (web/index.html, web/app.js, web/styles.css additions). Merged from feat/prevention-rules as 06aaefa on renewed explicit authorization; clinical logic is preserved in the patient redesign.
 
 ## Unfinished work
+
+- [x] Implement and integrate doctor roles, patient-selected care team, scoped inbox and source-versioned decisions.
+- [x] Verify the complete review journey and prepare main publication without Qovery deployment.
 
 - [x] Implement the four-character password minimum and pass focused API/browser signup checks; publish to main without deployment.
 
@@ -229,3 +240,11 @@ Build the patient account experience around the reusable extraction pipeline and
 - Updated signup validation and browser hint/minLength to4..128 characters per user request. Existing passwords, hashes and login behavior are preserved. Only the password boundary/login check and existing signup browser case will run; no full suite or Qovery action.
 
 - Both focused tests passed in7seconds: API rejects3/129 characters and accepts signup/login with4; actual browser signup accepts4. No full suite ran. Main publication includes only the password change, focused tests and this worklog; Qovery remains on its previously deployed revision.
+
+- Doctor workflow design: the patient selects a registered doctor before sharing clinical reviews/evidence; unassigned doctors cannot browse patients. Doctor signup is a hackathon role choice, not professional verification. Decisions attach to current evidence, retain model rationale and become pending again when supporting data changes. Two independent implementation lanes use the written API contract.
+
+- Backend implementation completed: five new clinical-review cases and nine existing account cases passed. Root actual-browser journey passed signup for both roles, care-team assignment, two fresh PDF extractions, original evidence bytes, routine/dismissed feedback, changed-profile invalidation, mobile layouts and bulk-delete queue cleanup. Initial automation attempted upload before the control enabled; corrected the harness wait, with no product change. Desktop/mobile screenshots reviewed. Frontend targeted checks and smaller supporting-link typography are finishing.
+
+- Seven focused frontend cases passed for role routing, care-team assignment, clinician feedback, source access, draft/conflict recovery and session clearing. Smaller source labels11px/links12px verified at1440/390. User then requested compact explanations with the existing FIB-4 guideline at the top; frontend peer is applying that bounded follow-up. Local launcher restarted as hiddenPID18412 to load completed doctor APIs; readiness and registered inbox route pass. Qovery unchanged.
+
+- Final compact-explanation follow-up passed three focused browser cases: existing FIB-4 citation first, medical-history report excerpts next, full quotes/criteria/additional evidence expandable, source labels11px and links12px. Root reviewed desktop/mobile screenshots. No clinical rule, live user data or Qovery deployment changed. Doctor implementation, updated contracts and refreshed teammate archive are ready for main publication.

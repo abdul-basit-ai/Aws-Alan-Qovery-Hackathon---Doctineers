@@ -14,6 +14,8 @@ This foundation runs the FastAPI API and agent UI in one container. It stores SQ
 
 ## Live service
 
+The live application currently runs commit `61f4bbc`. The later four-character password minimum and doctor-review workflow are pushed to main only; deploy them solely after an explicit user request.
+
 [Open Mo](https://z85bc093c-z71d7918a-gtw.z3bfa4a28.rustrocks.me) or [open Firstbuild in Qovery](https://console.qovery.com/organization/ce33faa5-2aec-4d8b-b828-a0db95a02e78/project/a22c13c8-2df0-4266-9f70-1ba57b3e75ae/environment/85bc093c-7fc1-4f65-aad7-0bbf27655ff5/general). New accounts start empty. Documents and Profile both offer confirmed removal of all PDFs and derived results, retaining the account and manually entered profile.
 
 A controlled service restart preserved the synthetic account session, manual demographics, two original PDFs and their extractions. The public browser then verified cancel and confirm for Delete all documents, preserving the manual profile and removing only the test PDFs. Signup, CSRF enforcement and logout also passed.
@@ -137,7 +139,7 @@ Check the organization Blueprint catalog before provisioning any additional stor
 6. Restart the service and verify the same document and results persist; then remove the synthetic test document.
 7. Verify unauthenticated API requests fail and the selected model provider returns an actual answer to a minimal non-patient prompt.
 
-The patient UI now uses username/password accounts with HttpOnly session cookies and account-isolated stores under DATA_DIR/accounts. Keep the entire DATA_DIR volume persistent, including accounts.sqlite3. Serve HTTPS and preserve the external Host header at the ingress; production origin verification expects HTTPS on that host without trusting arbitrary forwarded headers. APP_API_TOKEN still protects the separate legacy worker workspace and is required in production. New patient accounts do not inherit legacy documents. Clinical review approval roles, password recovery and broader production identity administration remain outside this prototype.
+The patient UI now uses username/password accounts with HttpOnly session cookies and account-isolated stores under DATA_DIR/accounts. Keep the entire DATA_DIR volume persistent, including accounts.sqlite3. Serve HTTPS and preserve the external Host header at the ingress; production origin verification expects HTTPS on that host without trusting arbitrary forwarded headers. APP_API_TOKEN still protects the separate legacy worker workspace and is required in production. New patient accounts do not inherit legacy documents. Doctor review roles are implemented in source; professional identity verification, password recovery and broader production identity administration remain outside this prototype.
 
 Verify signup/login/logout from the public HTTPS origin, upload and preview a synthetic PDF, and confirm a second account cannot read it. The jury can create an account; do not expose the worker token or gateway key in the patient UI. The combined recommendation dashboard uses the integrated rules; the separate worker Claude API returned a real model response in the deployed environment. A patient-facing Claude interaction and jury demonstration are still outstanding for the gateway challenge.
 

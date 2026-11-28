@@ -4,7 +4,7 @@ Mo is presented as a Proactive Prevention Care Agent, with three primary tabs fo
 
 ## Accounts
 
-Create an account with a name, username and password, or sign in to an existing account. The UI restores the session through `GET /api/v1/auth/session`. Authentication uses same-origin HttpOnly cookies; the session CSRF value stays only in page memory and accompanies authenticated mutations. Passwords and session values are not written to browser storage. New accounts start without the legacy workspace's documents.
+Create an account with a name, username, password of4?128characters and Patient or Doctor role, or sign in to an existing account. Sign-in restores the stored role. The UI restores the session through `GET /api/v1/auth/session`. Authentication uses same-origin HttpOnly cookies; the session CSRF value stays only in page memory and accompanies authenticated mutations. Passwords and session values are not written to browser storage. New accounts start without the legacy workspace's documents.
 
 Signing out clears rendered patient information, the PDF viewer, drafts and pending requests. Session/version guards prevent older responses from restoring another account's data. Session expiry returns to sign-in with a recovery message. Failed sign-out preserves the current screen and offers retry.
 
@@ -35,3 +35,11 @@ Name, age, sex and optional date of birth are editable with manual/document prov
 Primary and account-access tabs support arrow, Home and End keys. Forms have associated labels, notices announce updates, confirmations use native focus containment and return focus to their opener, and the layout fits mobile widths. Every API-derived text value is rendered with text nodes; supplied guideline links are limited to HTTP(S).
 
 Run `MO_RUN_UI_TESTS=1 .venv/Scripts/python.exe -m unittest tests.test_ui -v` with the local app running and `requirements-ui.txt` installed. On PowerShell, set `$env:MO_RUN_UI_TESTS='1'` before invoking Python. The suite uses intercepted synthetic API fixtures, never live records or model requests. It covers signup isolation, source-page navigation, evidence, question answers, profile drafts, automatic extraction, review and failure recovery, queue cancellation, reset/delete confirmations, logout races and responsive keyboard navigation. Screenshots are written to ignored `output/patient-ui-qa/`.
+
+## Care team and doctor inbox
+
+Patients choose a registered doctor in Profile. Their clinical-review recommendations become available to that doctor with original PDF evidence. Choosing another doctor or removing the assignment revokes the prior doctor's access. Patients see assignment guidance when no doctor is selected.
+
+Doctor accounts open a dedicated inbox rather than a patient document workspace. Reviews include patient identity, the model's reasoning and linked evidence, a critical/routine/wrongly-flagged decision and a required comment. Patient recommendations display the current doctor decision, comment and timestamp. Routine decisions leave the clinical-review priority; dismissed items remain separately visible. Updated evidence requires a new review. Refresh and visible-page updates preserve unsaved review drafts.
+
+Supporting-document labels use11px and recommendation source links use12px on desktop and mobile, with underlines and comfortable line height. Long report excerpts have a short verbatim preview and an expandable full quote.

@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import uuid4
 
+from app import clinical_reviews
 from app.storage import Store
 
 
@@ -60,7 +61,7 @@ def _password_hash(password: str, salt: bytes, iterations: int) -> bytes:
 
 def _session(token: str, row: sqlite3.Row) -> Session:
     profile = json.loads(row["profile"])
-    return Session(token, {"id": row["id"], "username": row["username"], "name": profile["name"]}, profile)
+    return Session(token, {"id": row["id"], "username": row["username"], "name": profile["name"], "role": row["role"]}, profile)
 
 
 class Accounts:
@@ -92,12 +93,17 @@ class Accounts:
             connection.executescript(
                 "CREATE TABLE IF NOT EXISTS users ("
                 "id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt BLOB NOT NULL, password_hash BLOB NOT NULL, "
-                "password_iterations INTEGER NOT NULL, profile TEXT NOT NULL);"
+                "password_iterations INTEGER NOT NULL, profile TEXT NOT NULL, "
+                "role TEXT NOT NULL DEFAULT 'patient' CHECK(role IN ('patient','doctor')));"
                 "CREATE TABLE IF NOT EXISTS sessions ("
                 "token_hash BLOB PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, "
                 "expires_at INTEGER NOT NULL);"
                 "CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);"
             )
+            connection.execute("BEGIN IMMEDIATE")
+            if "role" not in {column["name"] for column in connection.execute("PRAGMA table_info(users)")}:
+                connection.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'patient' CHECK(role IN ('patient','doctor'))")
+            clinical_reviews.initialize(connection)
 
     def workspace(self, account_id: str) -> Store:
         target = self.workspaces / account_id
@@ -120,20 +126,21 @@ class Accounts:
                 raise LoginThrottled()
             attempts.append(now)
 
-    def signup(self, username: str, name: str, password: str, previous_token: str | None) -> Session:
+    def signup(self, username: str, name: str, password: str, previous_token: str | None, *, role: str = "patient") -> Session:
         user_id = str(uuid4())
         profile = {"name": name, "age": None, "sex": None, "date_of_birth": None, "manual_fields": ["name"]}
         salt = secrets.token_bytes(16)
         digest = _password_hash(password, salt, PASSWORD_ITERATIONS)
         with self.connection() as connection:
             inserted = connection.execute(
-                "INSERT INTO users VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(username) DO NOTHING",
-                (user_id, username, salt, digest, PASSWORD_ITERATIONS, json.dumps(profile)),
+                "INSERT INTO users (id, username, salt, password_hash, password_iterations, profile, role) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(username) DO NOTHING",
+                (user_id, username, salt, digest, PASSWORD_ITERATIONS, json.dumps(profile), role),
             )
             if inserted.rowcount != 1:
                 raise UsernameTaken()
             token = self._issue_session(connection, user_id, previous_token)
-        return Session(token, {"id": user_id, "username": username, "name": name}, profile)
+        return Session(token, {"id": user_id, "username": username, "name": name, "role": role}, profile)
 
     def login(self, username: str, password: str, previous_token: str | None) -> Session:
         with self.connection() as connection:
@@ -162,7 +169,7 @@ class Accounts:
             return None
         with self.connection() as connection:
             user = connection.execute(
-                "SELECT u.id, u.username, u.profile FROM sessions s JOIN users u ON u.id=s.user_id "
+                "SELECT u.id, u.username, u.profile, u.role FROM sessions s JOIN users u ON u.id=s.user_id "
                 "WHERE s.token_hash=? AND s.expires_at>?",
                 (hashed, int(time.time())),
             ).fetchone()
@@ -176,9 +183,11 @@ class Accounts:
         with self.connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute("SELECT profile FROM users WHERE id=?", (account_id,)).fetchone()
-            profile = json.loads(row["profile"])
-            profile.update(changes)
+            previous = json.loads(row["profile"])
+            profile = {**previous, **changes}
             manual_fields = set(profile["manual_fields"]) | changes.keys()
             profile["manual_fields"] = [field for field in PROFILE_FIELDS if field in manual_fields]
             connection.execute("UPDATE users SET profile=? WHERE id=?", (json.dumps(profile), account_id))
+            if profile != previous:
+                clinical_reviews.invalidate(connection, account_id)
         return profile

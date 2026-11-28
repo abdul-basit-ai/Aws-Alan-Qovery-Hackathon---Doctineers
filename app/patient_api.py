@@ -1,6 +1,6 @@
 import re
 import secrets
-from datetime import date, datetime, timezone
+from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app import ingestion, patient_views
 from app.accounts import Accounts, InvalidCredentials, LoginThrottled, LOGIN_WINDOW, SESSION_TTL, Session, UsernameTaken
+from app.clinical_reviews import ClinicalReviews
 from app.schemas import AnswerRequest, Document, Extraction
 from app.storage import Store
 
@@ -34,6 +35,17 @@ class LoginPayload(PrivatePayload):
 class SignupPayload(LoginPayload):
     name: Name
     password: str = Field(min_length=4, max_length=128)
+    role: Literal["patient", "doctor"] = "patient"
+
+
+class CareTeamPayload(PrivatePayload):
+    doctor_id: UUID | None
+
+
+class ClinicalReviewPayload(PrivatePayload):
+    decision: Literal["critical", "routine", "dismissed"]
+    comment: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    evidence_version: str = Field(min_length=1, max_length=128)
 
 
 class ProfilePatch(PrivatePayload):
@@ -99,9 +111,19 @@ def extraction_response(store: Store, document_id: str, response: Response) -> d
     return payload
 
 
+def pdf_response(store: Store, document_id: str, download: bool):
+    document = store.get(document_id)
+    path = store.file_path(document_id)
+    if not path.is_file():
+        raise HTTPException(status_code=503, detail="The original document is unavailable.")
+    return FileResponse(path, media_type="application/pdf", filename=document["filename"],
+                        content_disposition_type="attachment" if download else "inline",
+                        headers={"Content-Security-Policy": "default-src 'none'; frame-ancestors 'self'"})
+
+
 def include_patient_routes(application: FastAPI, accounts: Accounts, upload_limit: int, secure: bool) -> None:
     auth = APIRouter(prefix="/api/v1/auth")
-    patient = APIRouter(prefix="/api/v1/patient")
+    reviews = ClinicalReviews(accounts)
 
     def json_credentials(request: Request) -> None:
         same_origin(request, secure=secure)
@@ -113,6 +135,19 @@ def include_patient_routes(application: FastAPI, accounts: Accounts, upload_limi
         if session is None:
             raise HTTPException(status_code=401, detail="Sign in to continue.")
         return session
+
+    def require_patient(session: Session = Depends(active_session)) -> Session:
+        if session.user["role"] != "patient":
+            raise HTTPException(status_code=403, detail="This action requires a patient account.")
+        return session
+
+    def require_doctor(session: Session = Depends(active_session)) -> Session:
+        if session.user["role"] != "doctor":
+            raise HTTPException(status_code=403, detail="This action requires a doctor account.")
+        return session
+
+    patient = APIRouter(prefix="/api/v1/patient", dependencies=[Depends(require_patient)])
+    doctor = APIRouter(prefix="/api/v1/doctor", dependencies=[Depends(require_doctor)])
 
     def mutate(request: Request, session: Session = Depends(active_session)) -> Session:
         same_origin(request, secure=secure)
@@ -144,7 +179,7 @@ def include_patient_routes(application: FastAPI, accounts: Accounts, upload_limi
         throttle(request)
         try:
             session = accounts.signup(payload.username.lower(), payload.name, payload.password,
-                                      request.cookies.get(SESSION_COOKIE))
+                                      request.cookies.get(SESSION_COOKIE), role=payload.role)
         except UsernameTaken:
             raise HTTPException(status_code=409, detail="That username is already in use.") from None
         return set_session(response, session)
@@ -178,8 +213,10 @@ def include_patient_routes(application: FastAPI, accounts: Accounts, upload_limi
         return await upload_pdf(store, file, upload_limit)
 
     @patient.delete("/documents")
-    def delete_documents(store: Store = Depends(write_workspace)) -> dict[str, int]:
-        return {"documents_deleted": store.delete_documents()}
+    def delete_documents(session: Session = Depends(mutate), store: Store = Depends(write_workspace)) -> dict[str, int]:
+        deleted = store.delete_documents()
+        reviews.invalidate_patient(session.user["id"])
+        return {"documents_deleted": deleted}
 
     @patient.get("/documents/{document_id}", response_model=Document)
     def document(document_id: UUID, store: Store = Depends(read_workspace)):
@@ -187,17 +224,12 @@ def include_patient_routes(application: FastAPI, accounts: Accounts, upload_limi
 
     @patient.get("/documents/{document_id}/file")
     def document_file(document_id: UUID, download: bool = False, store: Store = Depends(read_workspace)):
-        document = store.get(str(document_id))
-        path = store.file_path(str(document_id))
-        if not path.is_file():
-            raise HTTPException(status_code=503, detail="The original document is unavailable.")
-        return FileResponse(path, media_type="application/pdf", filename=document["filename"],
-                            content_disposition_type="attachment" if download else "inline",
-                            headers={"Content-Security-Policy": "default-src 'none'; frame-ancestors 'self'"})
+        return pdf_response(store, str(document_id), download)
 
     @patient.delete("/documents/{document_id}", status_code=204)
-    def delete_document(document_id: UUID, store: Store = Depends(write_workspace)):
+    def delete_document(document_id: UUID, session: Session = Depends(mutate), store: Store = Depends(write_workspace)):
         store.delete(str(document_id))
+        reviews.invalidate_patient(session.user["id"])
         return Response(status_code=204)
 
     @patient.post("/documents/{document_id}/extract", response_model=Extraction)
@@ -220,8 +252,10 @@ def include_patient_routes(application: FastAPI, accounts: Accounts, upload_limi
         return result
 
     @patient.delete("/extractions")
-    def clear_extractions(store: Store = Depends(write_workspace)) -> dict[str, int]:
-        return {"documents_reset": store.clear_extractions(clear_answers=True)}
+    def clear_extractions(session: Session = Depends(mutate), store: Store = Depends(write_workspace)) -> dict[str, int]:
+        reset = store.clear_extractions(clear_answers=True)
+        reviews.invalidate_patient(session.user["id"])
+        return {"documents_reset": reset}
 
     @patient.get("/profile")
     def get_profile(session: Session = Depends(active_session), store: Store = Depends(read_workspace)):
@@ -234,7 +268,20 @@ def include_patient_routes(application: FastAPI, accounts: Accounts, upload_limi
 
     @patient.get("/dashboard")
     def get_dashboard(session: Session = Depends(active_session), store: Store = Depends(read_workspace)):
-        return patient_views.dashboard_view(store, session.profile)
+        return reviews.patient_dashboard(session.user["id"], store)
+
+    @patient.get("/doctors")
+    def doctors():
+        return {"doctors": reviews.doctors()}
+
+    @patient.get("/care-team")
+    def care_team(session: Session = Depends(active_session)):
+        return reviews.care_team(session.user["id"])
+
+    @patient.put("/care-team")
+    def assign_doctor(payload: CareTeamPayload, session: Session = Depends(mutate)):
+        doctor_id = str(payload.doctor_id) if payload.doctor_id is not None else None
+        return reviews.assign(session.user["id"], doctor_id)
 
     @patient.put("/assessment/patients/{patient_key}/answers/{question_id}")
     def answer_question(patient_key: str, question_id: str, payload: AnswerRequest,
@@ -245,9 +292,23 @@ def include_patient_routes(application: FastAPI, accounts: Accounts, upload_limi
                    for question in dashboard["questions"]):
             raise HTTPException(status_code=404, detail="The question is not available in this account.")
         answer = None if payload.answer == "unknown" else payload.answer
-        store.save_answer(patient_key, question_id, answer, datetime.now(timezone.utc).isoformat(),
-                          expected_generation=generation)
-        return patient_views.dashboard_view(store, session.profile)
+        return reviews.answer(session.user["id"], store, patient_key, question_id, answer, generation)
+
+    @doctor.get("/reviews")
+    def review_inbox(session: Session = Depends(active_session)):
+        return reviews.inbox(session.user["id"])
+
+    @doctor.put("/patients/{patient_id}/reviews/{review_key}")
+    def save_review(patient_id: UUID, review_key: str, payload: ClinicalReviewPayload, session: Session = Depends(mutate)):
+        return {"review": reviews.save(session.user["id"], str(patient_id), review_key,
+                                       payload.evidence_version, payload.decision, payload.comment)}
+
+    @doctor.get("/patients/{patient_id}/documents/{document_id}/file")
+    def review_document_file(patient_id: UUID, document_id: UUID, download: bool = False,
+                             session: Session = Depends(active_session)):
+        store = reviews.evidence_store(session.user["id"], str(patient_id), str(document_id))
+        return pdf_response(store, str(document_id), download)
 
     application.include_router(auth)
     application.include_router(patient)
+    application.include_router(doctor)

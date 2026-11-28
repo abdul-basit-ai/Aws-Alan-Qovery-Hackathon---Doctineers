@@ -4,6 +4,7 @@ import re
 import secrets
 import sqlite3
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID
 
@@ -14,8 +15,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from app import ingestion, llm
-from app.schemas import ChatRequest, Document, Extraction, Matching
+from app import ingestion, llm, prevention
+from app.schemas import AnswerRequest, ChatRequest, Document, Extraction, Matching
 from app.storage import DocumentMissing, ExtractionChanged, ExtractionMissing, Store
 
 
@@ -131,6 +132,7 @@ def create_app() -> FastAPI:
         return {
             "extraction": ingestion.parser_available(),
             "matching": False,
+            "assessment": True,
             "bedrock": provider == "bedrock" and configured,
             "claude": configured,
             "llm_provider": provider,
@@ -223,6 +225,23 @@ def create_app() -> FastAPI:
             recommendation["review_status"] = "pending" if recommendation["critical"] else "not_required"
         store.save_matching(str(document_id), payload, if_match)
         return payload
+
+    def current_assessment():
+        return prevention.assess(store.assessment_inputs(), store.answers())
+
+    @router.get("/assessment")
+    def get_assessment():
+        return current_assessment()
+
+    @router.put("/assessment/patients/{patient_key}/answers/{question_id}")
+    def put_answer(patient_key: str, question_id: str, payload: AnswerRequest):
+        if not re.fullmatch(r"[a-f0-9]{16}", patient_key):
+            raise HTTPException(status_code=422, detail="patient_key must be 16 hexadecimal characters.")
+        if question_id not in prevention.QUESTIONS:
+            raise HTTPException(status_code=404, detail="Unknown question.")
+        answer = None if payload.answer == "unknown" else payload.answer
+        store.save_answer(patient_key, question_id, answer, datetime.now(timezone.utc).isoformat())
+        return current_assessment()
 
     @router.post("/agent/chat")
     def agent_chat(payload: ChatRequest):

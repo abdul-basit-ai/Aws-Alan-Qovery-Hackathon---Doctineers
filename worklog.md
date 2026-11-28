@@ -19,6 +19,7 @@ Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI 
 - User added a parallel ingestion/parser/extraction objective for the supplied demo PDFs under data/documents and explicitly requested different agents with suitable models, no interference with active UI lanes, then integration. Preserve the UI objective and original PDFs.
 - User clarified that the PDFs are examples for building a reusable pipeline that extracts future uploads, not a substitute for runtime extraction. Connect automatic extraction after UI upload and prove fresh-store processing without saved answers.
 - User then explicitly requested retaining all existing extracted data for a teammate. Preserve the current loaded documents and exports; do not switch or clear the active workspace. The proposed empty-demo setup is cancelled before any storage configuration change.
+- Teammate (Juliette) requested the pitch's cross-document prevention logic: patient-level grouping, a DXA rule and a FIB-4 rule, Mo questions for missing patient-answerable criteria, and recomputation after every document or answer. This supersedes "do not invent clinical outputs" for these two rules only; outputs remain decision support pending physician review.
 
 ## Owners
 
@@ -30,6 +31,7 @@ Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI 
 - Parser: pdf_parser (GPT-6.2 Astra, high) completed app/extraction.py and app/extraction_support/. Ingestion: pdf_ingestion (GPT-6.2 Sol, high) owns app/ingestion.py, app/main.py, app/storage.py, scripts/ingest_documents.py and tests/test_ingestion.py.
 - Independent extraction verification: pdf_validation (GPT-6.2 Astra, high) owns tests/test_extraction.py and docs/extraction-validation.md. Root owns dependencies and extraction contract. The completed UI lanes have handed off; api is connecting extraction/export actions in web/app.js and docs/ui.md only.
 - Runtime upload follow-up: api owns web/app.js, docs/ui.md and tests/test_ui.py; pdf_validation owns tests/test_upload_pipeline.py for isolated fresh-store validation. Root assembles, owns README, integration/extraction docs, teammate handoff and this worklog. Both peers were notified directly to preserve the active data store.
+- Prevention rules: Juliette's session owns app/prevention.py, tests/test_prevention.py, the assessment endpoints/answers table and the Prevention check panel (web/index.html, web/app.js, web/styles.css additions). Abdul Basit should review before merging PR #1.
 
 ## Unfinished work
 
@@ -57,6 +59,9 @@ Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI 
 - [ ] Submit the three challenge evidence sets and the main Devpost project before 18:00 Paris; verify submission status.
 - [ ] Build and run the container where Docker is available. Browser verification is complete.
 - [ ] Connect the team's guideline matching component to the completed extraction artifacts; clinical review authorization is a later component.
+- [x] Implement patient-level prevention check (DXA and FIB-4 rules, Mo questions, saved answers, recomputation, UI panel) with tests.
+- [ ] Validate the prevention rules against the 20 demo PDFs on the machine holding data/documents (corpus is absent on Juliette's machine); expected: FIB-4 1.69 from docs 18 and 19, FibroScan completed by doc 20, DXA osteoporosis T-score -2.7 from doc 15.
+- [ ] Clinician review of rule wording and thresholds before the demo.
 
 ## Decisions
 
@@ -72,6 +77,9 @@ Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI 
 - The UI redesign is developed on feat/mo-workspace-experience so its reviewable pull request can support the later Qovery preview challenge; the already published main remains the initial deployment source.
 - Local extraction is deterministic and does not spend model credits. Full text preserves narrative facts even when they are not normalized into individual fields. OCR is explicitly unimplemented; unreadable/image pages are flagged. Structured field accuracy outside the supplied layouts requires separate validation.
 - Patient exports preserve dated reports instead of choosing a latest value. Conflicting explicit identifiers stay separate; ambiguous identity records are unassigned. Every source PDF remains byte-identical and repeat ingestion reuses document IDs.
+- Prevention check is computed on demand from saved artifacts, so every new extraction, deletion or answer re-evaluates it without background jobs. Per-document matching endpoints are unchanged for external workers.
+- Rules are deterministic Python with source quotes, not model output, so each criterion is traceable and costs no gateway credit. Text detection uses accent-insensitive patterns with simple negation and pre/perimenopause exclusion; misses are reported as unknown and turned into questions or missing results rather than assumed absent.
+- FIB-4 uses the age printed on the latest lab document (matching the clinician's 1.69 in the corpus), falling back to date of birth. Platelets above 2000 or per mm3 are converted to G/L. Answers persist per patient key in a new SQLite answers table.
 
 ## State
 
@@ -118,3 +126,4 @@ Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI 
 - Follow-up lanes completed: each future UI upload automatically invokes extraction from its saved bytes, with serial batch progress, review warnings, failure/retry, cancel-pending and session/chat isolation. Intake-only API semantics remain compatible for external workers. No backend or data-store change was needed.
 - Validation passed 67 tests: 47 API/provider/parser/ingestion/runtime-upload tests and 20 browser workflows. Fresh temporary stores processed all 20 renamed sample uploads and a newly generated PDF without preloaded artifacts. Root verified every one of the 20 current live artifacts remains exactly equal to the retained exports, and inspected the mobile failure/retry presentation.
 - Prepared output/teammate-extraction-handoff.zip with 47 files: unchanged JSON/text exports and handoff/contracts/validation docs. The ZIP excludes original PDFs, database and credentials and remains ignored. Source guidance is docs/teammate-extraction-handoff.md. The active app continues using ./data with existing results available; no restart or data reset occurred.
+- Prevention check implemented on feat/mo-workspace-experience: app/prevention.py, GET /api/v1/assessment, PUT answers endpoint, capabilities.assessment=true, Prevention check panel with criteria, source quotes, document links and Yes/No/Not sure questions. 57 backend tests pass (5 corpus tests skipped: corpus absent locally), including 10 new rule/API tests; all 20 existing browser tests pass. A real Edge run with generated PDFs showed FIB-4 1.69 combining two documents and the DXA recommendation after answering the parent hip fracture question, with no horizontal overflow at 400 px. Not yet committed or pushed.

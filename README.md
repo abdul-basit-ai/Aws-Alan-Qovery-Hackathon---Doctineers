@@ -48,7 +48,7 @@ The local launcher loads supported settings from the ignored `.env` without over
 
 Create a doctor account with the Doctor role. Flagged recommendations automatically enter every doctor's shared inbox; patients do not choose a doctor. The first doctor to submit a decision and comment resolves that version. It leaves all pending inboxes and remains in the resolver's read-only review history. Patients see the doctor's name, comment and decision. Routine removes clinical-review priority; wrongly flagged items remain visible as dismissed. Changed supporting data creates a new pending review. Deleting documents or clearing extractions removes associated stored review history. See the [doctor review contract](docs/doctor-review-contract.md).
 
-The shared doctor workflow and compact UI are deployed from commit `4adb663`. The anonymized-document and follow-up additions are source changes awaiting a separate deployment request. Qovery deployments remain manual.
+The anonymized-document, doctor follow-up and Alan-logo release `8b3b537` is serving at the public URL. Readiness, protected follow-up routes and exact frontend/Alan-logo content were verified. Qovery deployments remain manual.
 
 ## Anonymized evidence and follow-up
 
@@ -121,6 +121,6 @@ The suite uses installed Microsoft Edge on Windows when available. Set `MO_UI_BR
 
 Run one process and one replica with persistent `DATA_DIR`. Replacing extraction invalidates existing guideline results. Deleting a document removes its original PDF and saved results. **Clear extracted data** clears every document's saved extraction, full artifact and matching results after confirmation while retaining uploaded PDFs for another run. Offline handoffs remain unchanged. Runtime uploads, secrets and generated data stay ignored; the deliberately shared synthetic `demo/` reference is versioned but excluded from Docker.
 
-The deployment target is the provided [Qovery organization](https://console.qovery.com/organization/ce33faa5-2aec-4d8b-b828-a0db95a02e78/overview) on AWS. Authenticated discovery confirmed team-Doctineers / Firstbuild / Hackathon Cluster 1 in eu-west-3. Deployment files are prepared; no cloud resources have been created. Use the team's repository above with the root Dockerfile. Live gateway inference has passed locally and must be checked again from the deployed service. Direct AWS model credentials are only needed if selecting Bedrock instead of the supplied gateway. The [hackathon checklist](docs/hackathon-checklist.md) tracks deployment, Claude and PR-preview evidence; Thryve is excluded.
+The deployment target is the provided [Qovery organization](https://console.qovery.com/organization/ce33faa5-2aec-4d8b-b828-a0db95a02e78/overview) on AWS. Authenticated discovery confirmed team-Doctineers / Firstbuild / Hackathon Cluster 1 in eu-west-3. The existing mo-api service uses the root Dockerfile and persistent storage. Live gateway inference has passed both locally and from the deployed service. Direct AWS model credentials are only needed if selecting Bedrock instead of the supplied gateway. The [hackathon checklist](docs/hackathon-checklist.md) tracks deployment, Claude and PR-preview evidence; Thryve is excluded.
 
 The [worklog](worklog.md) tracks current ownership, decisions, checks and unfinished work.

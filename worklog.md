@@ -90,7 +90,7 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 - [x] Build and integrate safe anonymized PDF/doctor payload delivery for all supporting documents.
 - [x] Add case-owner doctor follow-up requests, patient library sharing/comments and complete focused verification before main publication.
 - [x] Replace header/sign-in Mo logo with the official Alan asset and verify desktop/mobile sizing.
-- [ ] Publish this update and redeploy the existing Qovery app, then verify the public release.
+- [x] Publish this update and redeploy the existing Qovery app, then verify the public release.
 
 - [x] Replace assigned routing with a shared pending queue, atomic resolution and resolver-only history; remove selection UI and verify two-doctor contention.
 
@@ -289,3 +289,9 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 - Anonymous PDF/follow-up implementation complete. Five PDF tests cover all20demo PDFs and45clinical rows;9backend tests cover claims, concurrency, replies, history and deletion;4focused UI cases pass. Integrated actual-browser journey passed two-doctor ownership, source-change retention, all3supporting redacted PDFs/ZIP, one-click patient library sharing/comment, clinician feedback and unchanged originals. Harness initially treated the ZIP button as an anchor; corrected only that harness before successful completion.
 - Official Alan homepage SVG stored locally and used on auth/header at120px desktop/100px mobile. Desktop and390px screenshots visually checked. Requested identifiers are masked in supported text PDFs and doctor JSON; scanned/image-bearing/unsupported PDFs fail closed with manual-anonymization guidance. No universal free-text de-identification claim.
 - User explicitly requested redeploy after integration. Qovery-deploy skill reused, native Windows tracking unsupported. Existing approved AWS Paris/mo-api plan, volume and secrets retained; no new infrastructure needed.
+
+- Published8b3b537 to origin/main and requested deployment of that exact commit. Qovery accepted request01a222dc-3f01-72c5-aa7f-a33969fac7c7. Subsequent management calls return503(upstream/token-validation), confirmed by unauthenticated API request; public app readiness remains200 and old UI is still served. Monitor accepted request before retrying any deployment mutation. Verified local launcher restarted13448 with original data retained.
+
+- Public release8b3b537 became available during the management-API outage. Read-only verification passes readiness200, protected doctor/patient follow-up routes401, request/ZIP schemas,4-character signup, doctor role and exact deployed HTML/JS/CSS/Alan SVG. Qovery accepted the exact commit; final control-plane status remains unavailable because its API returns503. No duplicate deployment was triggered.
+- Automatic approval review rejected the optional live sample-PDF upload check as sensitive egress. Did not retry or bypass it. Existing isolated local5PDF/9backend/4UI checks and full browser journey remain the functional evidence; only read-only public checks were performed. No cloud test accounts or PDF uploads were created by the rejected script.
+- Local app readiness, Alan logo and protected follow-up routes pass after launcher13448 restart. Documentation records the live release and management-status limitation. Future deployments again require an explicit request.

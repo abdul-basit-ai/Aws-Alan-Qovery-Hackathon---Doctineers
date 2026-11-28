@@ -195,7 +195,7 @@ def _bone(identity: dict, records: list[dict], answers: dict) -> tuple[dict, lis
     if indicated:
         reasons = [item["name"].lower() for item in criteria if item["status"] == "met"]
         recommendation.update(status="action_recommended", critical=True, title="Prescribe a bone densitometry (DXA)",
-                              rationale="Indication found across the documents: " + ", ".join(reasons) + ". No densitometry result was found.")
+                              rationale="Indication found: " + ", ".join(reasons) + ". No densitometry result was found.")
         return recommendation, [question for question in questions if question != "glucocorticoids_3_months"]
     if questions:
         recommendation.update(status="needs_information", critical=False, title="Bone health: information needed",

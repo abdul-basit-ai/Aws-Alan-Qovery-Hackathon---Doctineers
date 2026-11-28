@@ -124,3 +124,5 @@ Run one process and one replica with persistent `DATA_DIR`. Replacing extraction
 The deployment target is the provided [Qovery organization](https://console.qovery.com/organization/ce33faa5-2aec-4d8b-b828-a0db95a02e78/overview) on AWS. Authenticated discovery confirmed team-Doctineers / Firstbuild / Hackathon Cluster 1 in eu-west-3. The existing mo-api service uses the root Dockerfile and persistent storage. Live gateway inference has passed both locally and from the deployed service. Direct AWS model credentials are only needed if selecting Bedrock instead of the supplied gateway. The [hackathon checklist](docs/hackathon-checklist.md) tracks deployment, Claude and PR-preview evidence; Thryve is excluded.
 
 The [worklog](worklog.md) tracks current ownership, decisions, checks and unfinished work.
+
+Answer-based clinical reviews include the initial same-patient reports as clearly labeled case context, available before a doctor requests additional information. These context reports are not presented as proof of the patient answers.

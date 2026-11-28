@@ -744,6 +744,55 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         expect(self.page.locator("#notice")).to_contain_text("bundle was not created")
         self.assertFalse(any(path.startswith("/patient/") for _, path, _, _ in self.calls))
 
+    def test_answer_only_initial_case_context_pdfs_and_legacy_fallback(self):
+        self.role = "doctor"
+        case = self.doctor_item()
+        case["recommendation"].update(
+            title="Synthetic DXA recommendation",
+            rationale="Indication found: menopause and parental hip fracture reported by the patient.",
+            sources=[],
+            criteria=[{"name": "Menopause", "status": "met", "evidence": [{"source": "patient_answer", "answer": "yes"}]}, {"name": "Parent hip fracture", "status": "met", "evidence": [{"source": "patient_answer", "answer": "yes"}]}],
+            context_documents=[{"document_id": DOCUMENT["id"], "filename": "Private-patient-name.pdf"}, {"document_id": "context-extra", "filename": "Private-birthdate.pdf"}],
+        )
+        case["documents"] = [{"id": DOCUMENT["id"], "filename": "Report-initial.pdf", "context": True}]
+        self.assertEqual(case["followups"], [])
+        with patch.object(self, "doctor_item", side_effect=lambda history=False: copy.deepcopy(case)):
+            self.start()
+            card = self.page.locator(".doctor-review-card")
+            section = card.locator(".supporting-pdfs")
+            expect(section.locator(".source-label")).to_have_text("Case PDFs (2)")
+            expect(section.locator(".source-link")).to_have_count(2)
+            expect(section.locator(".source-link").first).to_be_visible()
+            expect(section).to_contain_text("Patient answers triggered this recommendation")
+            expect(section).to_contain_text("not as proof")
+            expect(section).to_contain_text("Report-initial.pdf")
+            self.assertNotIn("Private-patient-name", card.inner_text())
+            self.assertNotIn("Private-birthdate", card.inner_text())
+            self.assertNotIn("page 1", section.inner_text())
+            expect(card.locator(".request-disclosure")).not_to_have_attribute("open", "")
+            self.assertFalse(any(method == "POST" and path.endswith("/requests") for method, path, _, _ in self.calls))
+            section.locator(".source-link").first.click()
+            expect(self.page.locator("#doctor-pdf-viewer")).to_have_attribute("src", "/api/v1/doctor/patients/synthetic-patient-account/documents/synthetic-labs/file#page=1")
+            self.page.locator("#doctor-close-evidence").click()
+            case["documents"] = []
+            self.page.locator("#doctor-refresh").click()
+            expect(section.locator(".source-link")).to_have_count(2)
+            expect(section).not_to_contain_text("Report-initial.pdf")
+            case["recommendation"]["context_documents"] = []
+            case["recommendation"]["sources"] = [{"document_id": "source-only", "source_page": 2, "filename": "Private-original.pdf"}]
+            case["recommendation"]["criteria"][0]["evidence"] = [{"document_id": "criteria-only", "source_page": 3, "filename": "Private-original.pdf"}]
+            self.page.locator("#doctor-refresh").click()
+            expect(section.locator(".source-label")).to_have_text("All supporting PDFs (2)")
+            expect(section).to_contain_text("Report-source-only.pdf")
+            expect(section).to_contain_text("Report-criteria-onl.pdf")
+            self.assertNotIn("Private-original", section.inner_text())
+            case["recommendation"]["sources"] = []
+            case["recommendation"]["criteria"][0]["evidence"] = [{"source": "patient_answer", "answer": "yes"}]
+            self.page.locator("#doctor-refresh").click()
+            expect(section.locator(".case-documents-empty")).to_contain_text("No report references are available")
+            expect(section.locator(".source-link")).to_have_count(0)
+            expect(section.locator(".download-case-bundle")).to_have_count(0)
+
 
 if __name__ == "__main__":
     unittest.main()

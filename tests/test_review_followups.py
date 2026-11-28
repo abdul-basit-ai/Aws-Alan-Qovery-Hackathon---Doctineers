@@ -15,6 +15,11 @@ from pypdf import PdfReader
 from app import anonymization
 from app.main import create_app
 
+if __package__:
+    from .test_prevention import lab_pdf
+else:
+    from test_prevention import lab_pdf
+
 
 DEMO = Path(__file__).resolve().parents[1] / "demo" / "pdfs"
 PATIENT = "/api/v1/patient"
@@ -105,6 +110,8 @@ class ReviewFollowupTests(unittest.TestCase):
         self.assertTrue(item["patient"]["label"].startswith("Case "))
         self.assertEqual(item["recommendation"]["patient_name"], item["patient"]["label"])
         self.assertEqual({document["id"] for document in item["documents"]}, {enzymes[0], platelets[0]})
+        self.assertEqual(item["recommendation"]["context_documents"], [])
+        self.assertTrue(all(not document.get("context") for document in item["documents"]))
         for document_id, original in (enzymes, platelets):
             anonymized = self.doctor.get(self.pdf_path(document_id))
             self.assertEqual(anonymized.status_code, 200)
@@ -137,6 +144,62 @@ class ReviewFollowupTests(unittest.TestCase):
             failure = self.bundle(self.doctor, item)
         self.assertEqual(failure.status_code, 422)
         self.assertEqual(failure.json(), {"detail": "This PDF requires manual anonymization before sharing."})
+
+    def test_answer_only_dxa_has_initial_anonymized_context_and_keeps_it_after_citation_changes(self):
+        original_id, original_bytes = self.upload(18, filename="Claire-Mercier-initial.pdf")
+        unrelated_id, _ = self.upload(filename="unrelated.pdf", data=lab_pdf([("ASAT", "20", "UI/L")], "01/03/2025"))
+        dashboard_path = PATIENT + "/dashboard"
+        dashboard = self.patient.get(dashboard_path).json()
+        menopause = next(question for question in dashboard["questions"] if question["id"] == "menopause"
+                         and "mercier" in question["patient_name"].casefold())
+        for question_id in ("menopause", "parental_hip_fracture"):
+            path = f"{PATIENT}/assessment/patients/{menopause['patient_key']}/answers/{question_id}"
+            answer = self.patient.put(path, json={"answer": "yes"})
+            self.assertEqual(answer.status_code, 200, answer.text)
+
+        def dxa():
+            return next(entry for entry in self.inbox(self.doctor)["reviews"] if entry["recommendation"]["id"] == "bone-density-dxa")
+
+        initial = dxa()
+        self.assertEqual(initial["case_status"], "pending")
+        self.assertEqual(initial["followups"], [])
+        self.assertEqual(initial["recommendation"]["sources"], [])
+        self.assertTrue(initial["recommendation"]["rationale"].startswith("Indication found: postmenopausal"))
+        self.assertEqual([evidence["source"] for criterion in initial["recommendation"]["criteria"]
+                          for evidence in criterion["evidence"]], ["patient_answer", "patient_answer"])
+        context, = initial["documents"]
+        self.assertEqual(context["id"], original_id)
+        self.assertTrue(context["context"])
+        self.assertEqual(initial["recommendation"]["context_documents"], [{"document_id": original_id, "filename": context["filename"]}])
+        self.assertEqual(self.other.get(self.pdf_path(original_id)).status_code, 200)
+        self.assertEqual(self.doctor.get(self.pdf_path(unrelated_id)).status_code, 404)
+        pdf = self.doctor.get(self.pdf_path(original_id))
+        self.assertEqual(pdf.status_code, 200)
+        self.assertNotEqual(pdf.content, original_bytes)
+        self.assert_private_pdf(pdf.content)
+        self.assertEqual(self.patient.get(f"{PATIENT}/documents/{original_id}/file").content, original_bytes)
+
+        self.assertEqual(self.request(self.doctor, initial).status_code, 201)
+        source_id, _ = self.upload(15)
+        refreshed = dxa()
+        self.assertEqual(refreshed["recommendation"]["context_documents"], [])
+        self.assertEqual({source["document_id"] for source in refreshed["recommendation"]["sources"]}, {source_id})
+        self.assertEqual({document["id"]: document.get("context", False) for document in refreshed["documents"]},
+                         {original_id: True, source_id: False})
+        self.assertEqual(self.other.get(self.pdf_path(original_id)).status_code, 404)
+        self.assertEqual(self.doctor.get(self.pdf_path(original_id)).status_code, 200)
+        self.assertEqual(self.resolve(self.doctor, initial).status_code, 409)
+        self.assertEqual(self.resolve(self.doctor, refreshed).status_code, 200)
+        history = dxa()
+        self.assertTrue(history["is_history"])
+        self.assertEqual(history["documents"], refreshed["documents"])
+        bundle = self.bundle(self.doctor, history)
+        self.assertEqual(bundle.status_code, 200)
+        with zipfile.ZipFile(io.BytesIO(bundle.content)) as archive:
+            self.assertEqual(set(archive.namelist()), {document["filename"] for document in refreshed["documents"]})
+        self.assertEqual(self.patient.delete(f"{PATIENT}/documents/{original_id}").status_code, 204)
+        self.assertTrue(all(not item["is_history"] for item in self.inbox(self.doctor)["reviews"]))
+        self.assertEqual(self.bundle(self.doctor, history).status_code, 404)
 
     def test_followup_claim_replies_new_completed_evidence_and_resolution_are_owner_only(self):
         enzymes, _, pending = self.initial_case()

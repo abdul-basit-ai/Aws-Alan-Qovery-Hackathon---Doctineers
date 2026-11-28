@@ -112,7 +112,8 @@ class ClinicalReviewTests(unittest.TestCase):
         other, _ = self.account("doctor-two", "Dr Two", "doctor")
         document_id, content = self.upload(patient)
         current = next(item for item in patient.get(DASHBOARD).json()["recommendations"] if item["critical"])
-        model = {key: value for key, value in current.items() if key not in {"review_key", "evidence_version", "clinical_review"}}
+        model = {key: value for key, value in current.items()
+                 if key not in {"review_key", "evidence_version", "clinical_review", "context_documents"}}
         workspace = self.app.state.accounts.workspace(user["id"])
         assignment_version = uuid4().hex
         reviewed_at = "2026-11-28T08:00:00+00:00"

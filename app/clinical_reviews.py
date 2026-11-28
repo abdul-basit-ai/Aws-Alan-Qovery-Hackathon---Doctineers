@@ -97,6 +97,10 @@ def _version_inputs(snapshot, profile):
             "generation": snapshot.generation}
 
 
+def _version_item(item):
+    return {key: value for key, value in item.items() if key != "context_documents"}
+
+
 def _resolution_cards(connection, patient_id, profile, snapshot):
     dashboard = patient_views.dashboard_view(snapshot, profile)
     revision = connection.execute("SELECT revision FROM patient_review_revisions WHERE patient_id=?", (patient_id,)).fetchone()
@@ -105,7 +109,8 @@ def _resolution_cards(connection, patient_id, profile, snapshot):
     for item in dashboard["recommendations"]:
         key = _hash((patient_id, item["patient_key"], item["id"]))
         case_revision = cases[key]["revision"] if key in cases else None
-        version_fields = (version, item, case_revision) if case_revision else (version, item)
+        model = _version_item(item)
+        version_fields = (version, model, case_revision) if case_revision else (version, model)
         item.update(review_key=key, evidence_version=_hash(version_fields), clinical_review=None)
     return dashboard
 
@@ -134,7 +139,7 @@ def _migrate_assigned_reviews(connection, workspace):
             legacy_version = _hash({**_version_inputs(snapshot, profile), "assignment": row["assignment_version"]})
             previous = patient_views.dashboard_view(snapshot, profile)
             matches = any(_hash((patient_id, item["patient_key"], item["id"])) == row["review_key"]
-                          and _hash((legacy_version, item)) == row["evidence_version"]
+                          and _hash((legacy_version, _version_item(item))) == row["evidence_version"]
                           for item in previous["recommendations"])
             if matches:
                 dashboard = _resolution_cards(connection, patient_id, profile, snapshot)
@@ -156,11 +161,20 @@ def _source_ids(item):
     return {source["document_id"] for source in item["sources"]}
 
 
-def _referenced_ids(item):
-    return _source_ids(item) | set(item.get("_followup_documents", [])) | {
+def _direct_document_ids(item):
+    return _source_ids(item) | {
         evidence["document_id"] for criterion in item["criteria"]
         for evidence in criterion.get("evidence", []) if evidence.get("document_id")
     }
+
+
+def _context_document_ids(item):
+    return {document["document_id"] for document in item.get("context_documents", [])} | set(item.get("_retained_context_documents", []))
+
+
+def _referenced_ids(item):
+    return (_direct_document_ids(item) | _context_document_ids(item) |
+            set(item.get("_followup_documents", [])) | set(item.get("_initial_documents", [])))
 
 
 def _filenames(snapshot):
@@ -222,6 +236,14 @@ def _doctor_identity(patient_id, profile):
 
 def _shared_document_ids(requests):
     return {document["id"] for request in requests for reply in request["replies"] for document in reply["documents"]}
+
+
+def _request_document_ids(requests, field):
+    return {identifier for request in requests for identifier in request.get(field, [])}
+
+
+def _case_document_ids(item, requests):
+    return _referenced_ids(item) | _shared_document_ids(requests) | _request_document_ids(requests, "_source_documents")
 
 
 def _anonymized_bytes(store, document_id, context):
@@ -353,10 +375,12 @@ class ClinicalReviews:
                     files = _filenames(snapshot)
                     for item, status, requests in visible:
                         context = _context(patient, snapshot, [item])
-                        documents = sorted((_referenced_ids(item) | _shared_document_ids(requests)) & files.keys())
+                        documents = sorted(_case_document_ids(item, requests) & files.keys())
+                        context_ids = (_context_document_ids(item) | _request_document_ids(requests, "_context_documents")) - _direct_document_ids(item)
                         entry = {"patient": identity, "recommendation": _doctor_payload(item, context, identity["label"], files),
                                  "is_history": status == "resolved", "case_status": status,
-                                 "documents": [{"id": identifier, "filename": anonymized_filename(identifier)} for identifier in documents],
+                                 "documents": [{"id": identifier, "filename": anonymized_filename(identifier),
+                                                **({"context": True} if identifier in context_ids else {})} for identifier in documents],
                                  "followups": _doctor_payload(requests, context, identity["label"], files)}
                         (history if entry["is_history"] else pending).append(entry)
         history.sort(key=lambda entry: entry["recommendation"]["clinical_review"]["reviewed_at"], reverse=True)
@@ -394,6 +418,8 @@ class ClinicalReviews:
                 label = _doctor_identity(patient_id, profile)["label"]
                 safe_comment = _doctor_payload(comment, context, label, files)
                 item.update(_followup_documents=sorted(_shared_document_ids(requests)), _doctor_comment=safe_comment,
+                            _initial_documents=sorted(_request_document_ids(requests, "_source_documents")),
+                            _retained_context_documents=sorted(_request_document_ids(requests, "_context_documents")),
                             _privacy_profile=json.loads(patient["profile"]))
                 review = {"doctor_id": doctor["id"], "doctor_name": doctor["name"], "decision": decision, "comment": comment,
                           "reviewed_at": datetime.now(timezone.utc).isoformat()}
@@ -417,7 +443,8 @@ class ClinicalReviews:
                 label = _doctor_identity(patient_id, profile)["label"]
                 safe_message = _doctor_payload(message, context, label, files)
                 request = review_followups.create_request(connection, patient_id, snapshot.generation, review_key,
-                                                          doctor, message, safe_message, _referenced_ids(item) & files.keys())
+                                                          doctor, message, safe_message, _referenced_ids(item) & files.keys(),
+                                                          _context_document_ids(item) & files.keys())
                 result = review_followups.request_view(connection, request, files, doctor_side=True)
                 return _doctor_payload(result, context, label, files)
 
@@ -457,8 +484,7 @@ class ClinicalReviews:
                 raise HTTPException(status_code=404, detail="Evidence document not found.")
             with _stable_workspace(store) as snapshot:
                 _, visible = self._visible_cases(connection, patient, snapshot, doctor_id)
-                allowed = [item for item, _, requests in visible
-                           if document_id in _referenced_ids(item) | _shared_document_ids(requests)]
+                allowed = [item for item, _, requests in visible if document_id in _case_document_ids(item, requests)]
                 if not allowed or document_id not in _filenames(snapshot):
                     raise HTTPException(status_code=404, detail="Evidence document not found.")
                 return _anonymized_bytes(store, document_id, _context(patient, snapshot, allowed))
@@ -478,7 +504,7 @@ class ClinicalReviews:
                     raise HTTPException(status_code=404, detail="Review evidence bundle not found.")
                 item, requests = match
                 documents = {document["id"]: document for document in snapshot.documents}
-                identifiers = sorted((_referenced_ids(item) | _shared_document_ids(requests)) & documents.keys())
+                identifiers = sorted(_case_document_ids(item, requests) & documents.keys())
                 limit_message = "This bundle is too large. Open the anonymized PDFs individually."
                 if sum(documents[identifier]["size_bytes"] for identifier in identifiers) > MAX_BUNDLE_BYTES:
                     raise HTTPException(status_code=413, detail=limit_message)

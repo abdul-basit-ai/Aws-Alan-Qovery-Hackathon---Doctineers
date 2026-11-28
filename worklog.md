@@ -6,6 +6,8 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 
 ## Current instructions
 
+- User reports initial recommendation PDFs are not visible to doctors. Diagnose and fix initial-evidence delivery/display; source PDFs must be available immediately and follow-up requests only add extra reports. Preserve anonymization and patient originals. No new deployment request yet.
+
 - User explicitly requested retrying deployment of the compact formatting correction. Qovery management recovered; deploy published e008afc and verify public readiness/assets without repeating functional suites or uploading sample PDFs.
 
 - Latest user request: restore the previous UI formatting. Compare with the prior public release before changes, preserve new functionality and Alan logo, and clarify whether the target is the compact prior layout or earlier larger typography. This is a UI correction; future cloud deployment still requires authorization.
@@ -63,6 +65,8 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 
 ## Owners
 
+- Initial doctor PDF issue: root assembles and owns edits, worklog and targeted real-browser reproduction; pdf_ingestion reviews backend references/privacy read-only and api reviews frontend display read-only. Peers coordinate directly; preserve all live records and no sample egress.
+
 - Anonymous follow-up: pdf_validation owns anonymization helper/dependency/PDF tests; pdf_ingestion owns doctor API/review/follow-up state and backend tests; api owns web files/UI tests. Root assembles docs/worklog/Git and end-to-end checks. Shared interface: docs/anonymized-followup-contract.md; peers coordinate directly.
 
 - Shared review queue correction: pdf_ingestion owns review/accounts/API backend and clinical-review tests; api owns web/ and UI tests; root owns docs/worklog/Git/handoff and integrated verification. Follow docs/doctor-review-contract.md and coordinate directly.
@@ -90,6 +94,8 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 - Prevention rules: Juliette's session owns app/prevention.py, tests/test_prevention.py, the assessment endpoints/answers table and the Prevention check panel (web/index.html, web/app.js, web/styles.css additions). Merged from feat/prevention-rules as 06aaefa on renewed explicit authorization; clinical logic is preserved in the patient redesign.
 
 ## Unfinished work
+
+- [x] Diagnose and correct missing initial doctor PDF visibility without requiring a follow-up request.
 
 - [x] Deploy the compact formatting correction after Qovery recovery and verify exact public assets.
 
@@ -313,3 +319,9 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 - Deployment retry: clean main matches publishede008afc; Qovery API recovered and confirms8b3b537DEPLOYED with auto-deployfalse. Requested deployment of exacte008afc on existing mo-api; retain data, secrets and settings.
 
 - Retry succeeded: Qovery confirms exacte008afcDEPLOYED. Build16s, application rollout49s, router18s after queue wait. Public readiness200, protected routes401, expected schemas and exact HTML/JS/CSS/Alan-logo match pass. No repeated functional tests, sample uploads, settings changes or data mutations. Final documentation records the new live commit; automatic deployment remains disabled and future deployment requires a request.
+
+- User identified exact failure: DXA, postmenopausal + parent hip fracture, All supporting PDFs(0). Both criteria can originate solely from patient answers; verified citations correctly contain no PDF IDs but that accidentally left the doctor without the initial chart. Fix attaches only the same validated assessment group as explicitly labeled context when direct references are empty. Keep proof links truthful. Separate confirmed gap: preserve claimed-case baseline sources when newer evidence replaces citations.
+- Implementation ownership supersedes read-only diagnosis: pdf_ingestion owns patient_views/clinical_reviews/review_followups, copy-only DXA rationale in prevention and focused backend tests; api owns app.js/UI tests and minimal CSS if required. Root owns contract/docs/worklog, actual-browser DXA reproduction, final integration/Git. No clinical-rule, anonymization, live data or cloud changes.
+
+- Fixed answer-only DXA initial context:3focused backend checks passed (initial same-group attachments, unrelated-identity denial, masked PDFs/original preservation, retained baseline/history/deletion and legacy fingerprint);1targeted browser case passed for context/compatibility links, safe filenames and truthful empty states. Root actual-browser reproduction of PDF18 + menopauseyes + parenthipyes shows Case PDFs(1) immediately to both doctors, no request, no fabricated citations. Anonymous PDF bytes and viewerroute pass; native headless PDF painting was not established.
+- Initial reports remain attached to claimed cases and resolver history after newer direct citations appear. Additive context fields are excluded from unchanged recommendation version fingerprints; DXA wording no longer labels answers as document findings. Preserve compact layout and existing clinical thresholds. Publish to main and restart only the verified local launcher; Qovery remains on e008afc until a deployment request.

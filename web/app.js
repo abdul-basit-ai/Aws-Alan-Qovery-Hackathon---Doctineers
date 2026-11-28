@@ -123,7 +123,8 @@ async function refreshWorkspace() {
 }
 function sourceButton(source,patient=null) {
   const page=Number.isInteger(source.source_page)&&source.source_page>0?source.source_page:1;
-  return button((source.filename||(patient?"Anonymized report":"Original PDF"))+" · page "+page,()=>patient?openDoctorEvidence(patient,source,page):openDocument(source.document_id,page),"source-link");
+  const filename=patient?(/^Report-[a-zA-Z0-9_-]+\.pdf$/i.test(source.filename||"")?source.filename:"Report-"+String(source.document_id||"document").replace(/[^a-zA-Z0-9_-]/g,"").slice(0,12)+".pdf"):source.filename||"Original PDF";
+  return button(filename+" · page "+page,()=>patient?openDoctorEvidence(patient,{...source,filename},page):openDocument(source.document_id,page),"source-link");
 }
 function criterionMark(status) {
   const mark=node("span",undefined,"criterion-check");
@@ -278,7 +279,7 @@ async function refreshDoctorInbox() {
     const current=new Set(state.reviews.filter(item=>!item.is_history).map(reviewIdentity));for(const key of state.reviewDrafts.keys())if(!current.has(key))state.reviewDrafts.delete(key);
     const currentCases=new Set(state.reviews.filter(item=>!item.is_history).map(caseIdentity));for(const key of state.requestDrafts.keys())if(!currentCases.has(key))state.requestDrafts.delete(key);
     $("doctor-summary").textContent=(data.summary?.pending||0)+" awaiting review · "+(data.summary?.reviewed||0)+" reviewed";
-    if(state.doctorEvidence&&!state.reviews.some(item=>item.patient.id===state.doctorEvidence.patientId&&(item.documents||[]).some(document=>document.id===state.doctorEvidence.documentId)))closeDoctorEvidence();
+    if(state.doctorEvidence&&!state.reviews.some(item=>item.patient.id===state.doctorEvidence.patientId&&caseDocuments(item).some(document=>document.id===state.doctorEvidence.documentId)))closeDoctorEvidence();
     renderDoctorReviews();
   } catch(error) {
     if(epoch===state.epoch&&version===state.doctorRefresh){$("doctor-error").textContent=errorText(error)+" Use Refresh inbox to retry.";$("doctor-error").hidden=false;if([403,404].includes(error.status)){state.reviews=[];state.reviewDrafts.clear();renderDoctorReviews();closeDoctorEvidence();}}
@@ -304,11 +305,25 @@ function followupThread(requests,patient=null) {
   const thread=node("details",undefined,"doctor-followups");const answered=requests.some(request=>request.status==="answered");thread.append(node("summary",(answered?"Patient replied · ":"")+"Follow-up conversation ("+requests.length+")"));
   for(const request of requests){const section=node("section",undefined,"followup-thread-item");section.append(node("p",(request.doctor?.name||"Doctor")+" · "+human(request.status),"followup-meta"),compactMessage(request.message));for(const reply of request.replies||[])section.append(replyEntry(reply,patient));thread.append(section);}return thread;
 }
+function caseDocuments(item) {
+  const documents=new Map(),direct=new Set();
+  const neutralName=id=>"Report-"+String(id).replace(/[^a-zA-Z0-9_-]/g,"").slice(0,12)+".pdf";
+  for(const document of item.documents||[]){if(!document.id)continue;const id=String(document.id),filename=/^Report-[a-zA-Z0-9_-]+\.pdf$/i.test(document.filename||"")?document.filename:neutralName(id);if(!documents.has(id))documents.set(id,{id,filename,context:!!document.context});}
+  const references=[...(item.recommendation.sources||[]),...(item.recommendation.criteria||[]).flatMap(criterion=>criterion.evidence||[])];
+  for(const reference of references){if(!reference.document_id||reference.source==="patient_answer")continue;const id=String(reference.document_id);direct.add(id);const document=documents.get(id)||{id,filename:neutralName(id)};document.context=false;if(!document.sourcePage&&Number.isInteger(reference.source_page)&&reference.source_page>0)document.sourcePage=reference.source_page;documents.set(id,document);}
+  for(const reference of item.recommendation.context_documents||[]){if(!reference.document_id)continue;const id=String(reference.document_id),document=documents.get(id)||{id,filename:neutralName(id)};if(!direct.has(id))document.context=true;documents.set(id,document);}
+  return Array.from(documents.values());
+}
 function doctorSupportingDocuments(item) {
-  const section=node("section",undefined,"supporting-pdfs"),documents=Array.from(new Map((item.documents||[]).map(document=>[document.id,document])).values());
-  section.append(node("p","All supporting PDFs ("+documents.length+")","source-label"));const links=node("div",undefined,"supporting-pdf-links");
-  for(const document of documents){const source=(item.recommendation.sources||[]).find(source=>source.document_id===document.id);links.append(sourceButton({document_id:document.id,filename:document.filename,source_page:source?.source_page||1},item.patient));}
-  section.append(links);if(documents.length)section.append(button("Download all anonymized PDFs",()=>downloadCaseBundle(item),"text-button download-case-bundle"));return section;
+  const section=node("section",undefined,"supporting-pdfs"),documents=caseDocuments(item),hasContext=documents.some(document=>document.context);
+  section.append(node("p",(hasContext?"Case PDFs (":"All supporting PDFs (")+documents.length+")","source-label"));
+  if(hasContext){const hasPatientAnswers=(item.recommendation.criteria||[]).some(criterion=>(criterion.evidence||[]).some(evidence=>evidence.source==="patient_answer"));section.append(node("p",hasPatientAnswers?"Patient answers triggered this recommendation. Context reports are available for clinical review, not as proof of those answers.":"These reports provide clinical context; no report citation establishes the recommendation.","case-context-note muted small"));}
+  const links=node("div",undefined,"supporting-pdf-links");
+  for(const document of documents){const source={document_id:document.id,filename:document.filename,source_page:document.sourcePage};links.append(document.context||!document.sourcePage?button(document.filename+(document.context?" · clinical context":""),()=>openDoctorEvidence(item.patient,source,1),"source-link"):sourceButton(source,item.patient));}
+  section.append(links);
+  if(documents.length)section.append(button("Download all anonymized PDFs",()=>downloadCaseBundle(item),"text-button download-case-bundle"));
+  else section.append(node("p","No report references are available for this case. The recommendation may rely on patient answers; no PDF evidence is implied.","case-documents-empty muted small"));
+  return section;
 }
 function downloadBlob(blob,filename) {const url=URL.createObjectURL(blob),anchor=node("a");anchor.href=url;anchor.download=filename;document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function downloadCaseBundle(item) {

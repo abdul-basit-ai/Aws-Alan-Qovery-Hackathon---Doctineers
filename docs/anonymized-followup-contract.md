@@ -41,3 +41,9 @@ Patient dashboard includes doctor requests. Reply with a comment or select an ex
 ## Checks
 
 PDF lane verifies all20 supplied text demos plus adversarial text/metadata/scan fixtures once; root visually inspects one before/after sample. Backend focused tests verify zero known identifiers in doctor JSON/PDF/bundle, all involved PDFs, unchanged patient original bytes, doctor claim/ownership, patient comment/one-click attachment responses, stale reply/decision rejection and cleanup. Frontend focused cases cover anonymous case, bundle access, request/reply/share flow and safe failures. Root runs one actual two-doctor/patient follow-up journey. No repeated full suites or deployment.
+
+## Initial answer-based reviews
+
+When a recommendation has no direct document references because its criteria are supplied by patient answers, include `recommendation.context_documents:[{document_id,filename}]` from the exact validated assessment group. These are case context, not proof of the answers. Do not include unrelated identities or fabricate quotes. Source-backed recommendations retain their cited set. Doctor `documents` may mark context entries with `context:true`; filenames remain neutral and file/bundle access remains anonymized. UI labels this Case PDFs and explains the distinction before any request is sent.
+
+A doctor request retains its original source-document baseline, in addition to current references and patient-shared attachments. Keep this baseline available to the owner through source changes and in their saved resolution, until the related document is deleted or extraction is cleared. Additive context metadata must not itself invalidate unchanged evidence versions.

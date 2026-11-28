@@ -196,8 +196,14 @@ def dashboard_view(store, saved_profile):
             for item in patient["recommendations"]:
                 severity = "review" if item["critical"] else (
                     "information" if item["status"] == "needs_information" else "routine")
+                links = _report_links(item, sources, warnings)
+                has_report_evidence = links or any(evidence.get("document_id") for criterion in item["criteria"]
+                                                   for evidence in criterion.get("evidence", []))
+                context_documents = [] if has_report_evidence else [
+                    {"document_id": record["id"], "filename": record["filename"]} for record in group
+                ]
                 recommendations.append({**item, **person, "severity": severity, "confidence": item.get("confidence"),
-                                        "sources": _report_links(item, sources, warnings)})
+                                        "sources": links, "context_documents": context_documents})
             questions.extend({**question, **person} for question in patient["questions"])
             warnings.extend(f"{person['patient_name']}: missing {entry['item']}." for entry in patient["missing_data"])
     return {

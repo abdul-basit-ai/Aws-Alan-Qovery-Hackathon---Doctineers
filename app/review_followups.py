@@ -22,6 +22,10 @@ def initialize(connection):
         "id TEXT PRIMARY KEY, request_id TEXT NOT NULL REFERENCES review_requests(id) ON DELETE CASCADE, "
         "comment TEXT NOT NULL, doctor_comment TEXT NOT NULL, document_ids TEXT NOT NULL, created_at TEXT NOT NULL)"
     )
+    connection.execute(
+        "CREATE TABLE IF NOT EXISTS review_request_context ("
+        "request_id TEXT PRIMARY KEY REFERENCES review_requests(id) ON DELETE CASCADE, documents TEXT NOT NULL)"
+    )
 
 
 def cases(connection, patient_id):
@@ -43,11 +47,16 @@ def request_view(connection, row, filenames, *, doctor_side=False):
                        for identifier in json.loads(reply["document_ids"]) if identifier in filenames]}
         for reply in _replies(connection, row["id"])
     ]
-    return {
+    request = {
         "id": row["id"], "review_key": row["review_key"], "doctor": {"id": row["doctor_id"], "name": row["doctor_name"]},
         "message": row["doctor_message" if doctor_side else "message"], "status": row["status"],
         "created_at": row["created_at"], "replies": replies,
     }
+    if doctor_side:
+        context = connection.execute("SELECT documents FROM review_request_context WHERE request_id=?", (row["id"],)).fetchone()
+        request["_source_documents"] = json.loads(row["source_documents"])
+        request["_context_documents"] = json.loads(context["documents"]) if context else []
+    return request
 
 
 def patient_requests(connection, patient_id, generation, filenames):
@@ -68,7 +77,7 @@ def doctor_requests(connection, patient_id, generation, review_key, doctor_id, f
             if set(json.loads(row["source_documents"])) <= filenames.keys()]
 
 
-def create_request(connection, patient_id, generation, review_key, doctor, message, doctor_message, sources):
+def create_request(connection, patient_id, generation, review_key, doctor, message, doctor_message, sources, context_sources):
     connection.execute(
         "INSERT INTO review_cases (patient_id, review_key, doctor_id, owner_generation) VALUES (?, ?, ?, ?) "
         "ON CONFLICT(patient_id, review_key) DO UPDATE SET doctor_id=excluded.doctor_id, owner_generation=excluded.owner_generation",
@@ -80,6 +89,8 @@ def create_request(connection, patient_id, generation, review_key, doctor, messa
         (identifier, patient_id, review_key, doctor["id"], doctor["name"], message, doctor_message,
          datetime.now(timezone.utc).isoformat(), generation, json.dumps(sorted(sources))),
     )
+    if context_sources:
+        connection.execute("INSERT INTO review_request_context VALUES (?, ?)", (identifier, json.dumps(sorted(context_sources))))
     return connection.execute("SELECT * FROM review_requests WHERE id=?", (identifier,)).fetchone()
 
 

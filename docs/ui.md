@@ -1,6 +1,6 @@
 # Patient workspace
 
-The interface uses a white, slate and blue visual system and three primary tabs: Dashboard, Documents and Profile. It is served by FastAPI without external assets or frontend dependencies.
+Mo has three primary tabs for Dashboard, Documents and Profile. Alan’s public site inspired the cream and lilac palette, rounded typography and pill-shaped controls. The workspace uses Mo branding and original illustrations. FastAPI serves the interface and its assets locally.
 
 ## Accounts
 
@@ -10,7 +10,7 @@ Signing out clears rendered patient information, the PDF viewer, drafts and pend
 
 ## Dashboard
 
-The default screen loads all recommendations and questions from `GET /api/v1/patient/dashboard`, independent of the selected document. Cards preserve clinical-review status, patient identity, rationale, criterion status and supplied guideline citations. Unknown confidence is omitted. Visible warnings include missing data, conflicting identities and unavailable evidence.
+The default screen loads all recommendations and questions from `GET /api/v1/patient/dashboard`, independent of the selected document. Cards preserve clinical-review status, patient identity, rationale, criterion status and supplied guideline citations. Expand a recommendation to see each criterion’s symbol and text label. “Not enough information” means the assessment could not establish the criterion. Unknown confidence is omitted. Visible warnings include missing data, conflicting identities and unavailable evidence.
 
 Underlined source buttons open the original PDF in Documents at its cited page. Top links are deduplicated by document and page; expandable details retain each quote with its own source link. Only the dashboard's verified `sources` collection creates PDF evidence links. Answers use the account-scoped prevention-answer endpoint and render its returned dashboard.
 

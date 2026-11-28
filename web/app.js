@@ -98,6 +98,20 @@ function sourceButton(source) {
   const page=Number.isInteger(source.source_page)&&source.source_page>0?source.source_page:1;
   return button((source.filename||"Original PDF")+" · page "+page,()=>openDocument(source.document_id,page),"source-link");
 }
+function criterionMark(status) {
+  const mark=node("span",undefined,"criterion-check");
+  mark.setAttribute("aria-hidden","true");
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 24 24");
+  svg.setAttribute("fill","none");
+  svg.setAttribute("stroke","currentColor");
+  svg.setAttribute("stroke-width","2.2");
+  svg.setAttribute("stroke-linecap","round");
+  svg.setAttribute("stroke-linejoin","round");
+  const path=document.createElementNS("http://www.w3.org/2000/svg","path");
+  path.setAttribute("d",status==="met"?"m5 12 4 4L19 6":status==="not_met"?"m7 7 10 10M17 7 7 17":"M9 8a3 3 0 1 1 5 2.2c-1.2.8-2 1.3-2 3M12 17v.1");
+  svg.append(path);mark.append(svg);return mark;
+}
 function renderDashboard() {
   const data=state.dashboard||{}, summary=data.summary||{};
   $("summary-documents").textContent=summary.documents_total||0; $("summary-extracted").textContent=(summary.documents_extracted||0)+" extracted";
@@ -106,6 +120,7 @@ function renderDashboard() {
   for(const recommendation of data.recommendations||[]) {
     const card=node("article",undefined,"recommendation-card");
     const top=node("div",undefined,"recommendation-top"); const severity=["review","information","routine"].includes(recommendation.severity)?recommendation.severity:"routine";
+    card.dataset.severity=severity;
     top.append(node("span",{review:"Clinical review",information:"More information needed",routine:"Routine"}[severity],"status-badge "+severity),node("span",human(recommendation.status),"muted small"));
     card.append(top,node("p",recommendation.patient_name||"Your records","recommendation-person"),node("h3",recommendation.title),node("p",recommendation.rationale,"recommendation-rationale"));
     if(recommendation.critical) card.append(node("p","Clinical review: "+human(recommendation.review_status||"pending"),"small danger-text"));
@@ -113,7 +128,15 @@ function renderDashboard() {
     if(links.childNodes.length) card.append(node("p","Supporting documents","source-label"),links);
     const details=node("details",undefined,"recommendation-details"); details.append(node("summary","Why this recommendation?"));
     const criteria=node("ul",undefined,"criteria-list");
-    for(const criterion of recommendation.criteria||[]) { const row=node("li"); row.append(node("strong",criterion.label||criterion.name||criterion.id||"Criterion"),node("p",criterion.detail||criterion.reason||criterion.description||human(criterion.status))); criteria.append(row); }
+    for(const criterion of recommendation.criteria||[]) {
+      const status=["met","not_met"].includes(criterion.status)?criterion.status:"unknown";
+      const row=node("li",undefined,"criterion-row");row.dataset.state=status;
+      const copy=node("div",undefined,"criterion-copy");
+      copy.append(node("strong",criterion.label||criterion.name||criterion.id||"Criterion"),node("p",{met:"Met",not_met:"Not met",unknown:"Not enough information"}[status],"criterion-status"));
+      const detail=criterion.detail||criterion.reason||criterion.description||criterion.note;
+      if(detail)copy.append(node("p",detail,"criterion-detail"));
+      row.append(criterionMark(status),copy);criteria.append(row);
+    }
     if(criteria.childNodes.length) details.append(criteria);
     for(const source of recommendation.sources||[]) { if(source.source_quote) {const proof=node("div");proof.append(sourceButton(source),node("blockquote",source.source_quote,"source-quote"));details.append(proof);} }
     for(const evidence of recommendation.evidence||[]) {
@@ -221,6 +244,7 @@ document.querySelectorAll('[role="tablist"]').forEach(list=>list.addEventListene
 $("auth-form").addEventListener("submit",async event=>{event.preventDefault();state.epoch++;for(const controller of state.controllers)controller.abort();const epoch=state.epoch;const payload={username:$("auth-username").value.trim(),password:$("auth-password").value};if(state.authMode==="signup")payload.name=$("signup-name").value.trim();$("auth-submit").disabled=true;$("auth-error").hidden=true;try{const session=await api("/auth/"+state.authMode,{method:"POST",body:JSON.stringify(payload)});if(epoch===state.epoch)await activate(session);}catch(error){if(epoch===state.epoch){$("auth-error").textContent=errorText(error);$("auth-error").hidden=false;}}finally{$("auth-submit").disabled=false;}});
 $("logout-button").addEventListener("click",async()=>{const epoch=state.epoch;$("logout-button").disabled=true;try{await api("/auth/logout",{method:"POST"});if(epoch===state.epoch)clearSession();}catch(error){if(epoch===state.epoch){if(error.status===401)clearSession();else notice(errorText(error)+" Sign out again to retry.","error");}}finally{$("logout-button").disabled=false;}});
 $("refresh-button").addEventListener("click",refreshWorkspace);$("dismiss-notice").addEventListener("click",()=>notice(""));$("document-search").addEventListener("input",renderLibrary);
+$("dashboard-upload").addEventListener("click",()=>{switchTab("documents");$("drop-zone").focus();});
 $("file-input").addEventListener("change",event=>{uploadFiles(Array.from(event.target.files));event.target.value="";});
 $("drop-zone").addEventListener("keydown",event=>{if(["Enter"," "].includes(event.key)){event.preventDefault();if(!busy())$("file-input").click();}});
 $("drop-zone").addEventListener("dragover",event=>{event.preventDefault();if(!busy())$("drop-zone").classList.add("dragging");});$("drop-zone").addEventListener("dragleave",()=>$("drop-zone").classList.remove("dragging"));$("drop-zone").addEventListener("drop",event=>{event.preventDefault();$("drop-zone").classList.remove("dragging");uploadFiles(Array.from(event.dataTransfer.files));});

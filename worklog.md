@@ -6,6 +6,8 @@ Build the patient account experience around the reusable extraction pipeline and
 
 ## Current instructions
 
+- Latest request: substantially improve Mo visually using Alan formatting as inspiration. Preserve all account, PDF and recommendation workflows; use original Mo assets and keep clinical content unchanged.
+
 - The initial inspection-only instruction was superseded by explicit authorization to delegate API and infrastructure implementation.
 - Use Python/FastAPI, confirmed by the user. Use Claude through Amazon Bedrock.
 - The initial external extraction integration point is superseded by the user's local PDF parser request. Clinical guideline matching remains a team integration point; do not invent clinical outputs.
@@ -29,6 +31,8 @@ Build the patient account experience around the reusable extraction pipeline and
 
 ## Owners
 
+- Alan-inspired polish: root assembles and owns web/index.html/web/app.js/worklog/Git; api owns web/styles.css; pdf_validation owns tests/test_ui.py/docs/ui.md and isolated visual QA. Non-overlapping lanes coordinate directly.
+
 - Root: assembler, shared integration contract, Bedrock adapter, README, final validation and this worklog; now owns gateway adapter/facade, gateway tests and ignored local environment configuration.
 - api: completed application API, schemas, persistence and API tests under app/ excluding app/bedrock.py; requirements.txt and tests/test_api.py.
 - infrastructure: completed Dockerfile, .dockerignore, compose.yaml, .env.example, deploy/ and docs/deployment.md; read-only Qovery discovery.
@@ -42,6 +46,9 @@ Build the patient account experience around the reusable extraction pipeline and
 - Prevention rules: Juliette's session owns app/prevention.py, tests/test_prevention.py, the assessment endpoints/answers table and the Prevention check panel (web/index.html, web/app.js, web/styles.css additions). Merged from feat/prevention-rules as 06aaefa on renewed explicit authorization; clinical logic is preserved in the patient redesign.
 
 ## Unfinished work
+
+- [x] Apply Alan-inspired typography, lilac/cream palette, spacing, original illustration and polished layouts across all four screens.
+- [ ] Verify existing browser journeys and desktop/mobile visuals, then publish to main.
 
 - [x] Implement document intake, processing status and explicit extraction/matching integration contracts.
 - [x] Implement agent UI against the API.
@@ -171,3 +178,12 @@ Build the patient account experience around the reusable extraction pipeline and
 - Published implementation ce3aabc to origin/main, including the authorized prevention merge06aaefa and all21 reviewed patient workspace/handoff files. Other teammate branches remain untouched. Native PDF CSP A/B screenshots were byte-identical and both showed the original PDF with browser controls. Deployment and challenge submissions remain outstanding.
 
 - Final embedded-viewer limitation: the actual app's automated iframe capture showed native PDF content partly cropped at980x760, while the neutral iframe rendered the full page with identical CSP. The exact native viewport cause is unverified; original PDF open/download fallback remains available. No speculative security/header change was made. Stopped isolated test server14664; main app23080 remains running.
+
+- Inspected Alan public homepage in browser and via web source. Adopt rounded, generous typography, soft lilac accents and pill-shaped controls as inspiration; retain Mo branding and original artwork. No proprietary font or assets copied. Two bounded UI/QA lanes are active; backend/data remain unchanged.
+
+- User added criterion tick/cross boxes and asked what unknown means. Render met as a tick, not_met as a cross, and unknown as a question mark labeled Not enough information. Unknown is missing evidence, not a negative result. Root implements semantic rendering; CSS and QA peers were notified directly. Original decorative record/flower SVGs and consistent inline navigation icons are added without external dependencies.
+
+- The Alan-inspired visual refresh is implemented across auth and all3workspace tabs: cream/lilac palette, larger readable typography, rounded cards/navigation, original record/flower illustrations, consistent icons and a dashboard Add documents action. Source-backed data and clinical rules are unchanged.
+- All11 enabled browser journeys pass, including a new check distinguishing met/not_met/missing-evidence symbols and text labels. Root reviewed desktop auth/dashboard and mobile criterion screenshots. QA checked1440/390/320 layouts and caught one320px summary-label wrap and a slightly low-contrast suggestion label; bounded corrections are being verified. JavaScript syntax, unique HTML IDs and no-comment checks pass.
+
+- Fixed the final narrow summary-label wrap and suggestion-label contrast. Publication includes only web/index.html, web/styles.css, web/app.js, tests/test_ui.py, docs/ui.md and worklog; no backend, live-data, credential or guideline changes. Main app serves these static changes immediately without a restart.

@@ -3,6 +3,7 @@ import json
 import os
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from urllib.parse import urlsplit
 
 try:
@@ -214,6 +215,23 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         patch = next(json.loads(call[3]) for call in self.calls if call[0] == "PATCH")
         self.assertEqual(patch, {"age": 54})
         expect(self.page.locator("#profile-name")).to_have_value("Alex Example")
+
+    def test_criteria_distinguish_met_negative_and_unknown(self):
+        states = [("met", "Met"), ("not_met", "Not met"), ("unknown", "Not enough information")]
+        criteria = [{"name": f"Criterion {index}", "status": state, "evidence": []}
+                    for index, (state, _) in enumerate(states, start=1)]
+        with patch.dict(RECOMMENDATION, {"criteria": criteria}):
+            self.start()
+            self.page.locator(".recommendation-details summary").click()
+            marks = []
+            for index, (state, label) in enumerate(states, start=1):
+                row = self.page.locator(f'.criterion-row[data-state="{state}"]')
+                expect(row.get_by_text(f"Criterion {index}", exact=True)).to_be_visible()
+                expect(row.get_by_text(label, exact=True)).to_be_visible()
+                mark = row.locator("svg.criterion-check, .criterion-check svg")
+                expect(mark).to_be_visible()
+                marks.append(mark.inner_html())
+            self.assertEqual(len(set(marks)), 3)
 
     def test_upload_extracts_then_review_status(self):
         self.review_extract = True

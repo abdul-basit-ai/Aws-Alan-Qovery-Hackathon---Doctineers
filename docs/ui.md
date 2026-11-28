@@ -1,6 +1,6 @@
 # Patient workspace
 
-Mo is presented as a Proactive Prevention Care Agent, with three primary tabs for Dashboard, Documents and Profile. The copy emphasizes prevention opportunities, screening and follow-up, evidence and clinical review. It does not imply continuous background monitoring or automatic clinical approval. Alan’s public site inspired the cream and lilac palette, rounded typography and pill-shaped controls. The workspace uses Mo branding and original illustrations. FastAPI serves the interface and its assets locally.
+Mo is presented as a Proactive Prevention Care Agent, with three primary tabs for Dashboard, Documents and Profile. The copy emphasizes prevention opportunities, screening and follow-up, evidence and clinical review. It does not imply continuous background monitoring or automatic clinical approval. Alan’s public site inspired the cream and lilac palette, rounded typography and pill-shaped controls. The sign-in screen and app header use the official Alan logo from [Alan?s public website](https://alan.com/), saved locally as `web/alan-logo.svg` at the user?s request. The remaining illustrations are original. FastAPI serves the interface and its assets locally.
 
 ## Accounts
 
@@ -47,3 +47,9 @@ Refresh, focus/visibility changes and visible-page polling keep the inbox curren
 Supporting-document labels use11px and recommendation source links use12px on desktop and mobile, with underlines and comfortable line height. Long report excerpts have a short verbatim preview and an expandable full quote.
 
 The shared-review update also reduces global typography to medium sizing and tightens hero, card, form and section spacing. Headings retain a clear hierarchy; controls remain comfortable on desktop and mobile.
+
+## Anonymous evidence and follow-up
+
+Doctor cards use a stable case label and available age/sex. All contributing reports have neutral filenames and open as anonymized PDFs; Download all bundles the full set. The patient sees their original name and original reports. Doctor-facing source quotes and metadata are identity-redacted too.
+
+Doctors can expand Request more information on an open case. Sending it reserves follow-up for that doctor. Patients receive the request on Dashboard, can reply with a comment or existing PDF, and can share a selected library document with one click. The library shows the receiving doctor and offers a request selector when needed. Doctor cards show replies and anonymized attachments before a decision is made. Failed anonymization never opens an original PDF as a fallback.

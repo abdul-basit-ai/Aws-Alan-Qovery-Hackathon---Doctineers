@@ -53,3 +53,7 @@ Documents offers multiple PDF upload, per-file upload/extraction state, original
 ## Doctor reviews
 
 The [doctor review contract](doctor-review-contract.md) extends this interface with automatic shared routing to platform doctors, a doctor-only inbox, resolver-only history and versioned clinician decisions. Existing accounts migrate to patient without changing credentials or documents. The base view helpers preserve raw clinical rules; the review service overlays the current clinician decision for API presentation. Current decisions move items to routine or dismissed when appropriate, retain original model reasoning, and expose the doctor comment and date. Source/profile/answer changes invalidate old decisions.
+
+## Doctor follow-up and document sharing
+
+Patients retain original PDF access. Doctor delivery uses anonymized copies and neutral filenames. GET /review-requests lists the signed-in patient's requests; POST /review-requests/{id}/replies sends a comment or owned document IDs to the requesting doctor. See [anonymized-followup-contract.md](anonymized-followup-contract.md) for message shapes, case ownership, source versions and privacy boundaries.

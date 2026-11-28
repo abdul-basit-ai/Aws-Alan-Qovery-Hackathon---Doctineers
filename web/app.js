@@ -11,8 +11,11 @@ const patientPath = path => "/patient" + path;
 const fileUrl = (id,page=1) => "/api/v1/patient/documents/" + encodeURIComponent(id) + "/file#page=" + page;
 const busy = () => state.uploading || !!state.extracting || state.mutation || state.refreshing;
 Object.assign(state,{reviews:[],reviewDrafts:new Map(),doctorRefresh:0,doctorEvidence:null,evidenceRequest:0,polling:false});
+Object.assign(state,{requests:[],replyDrafts:new Map(),requestDrafts:new Map(),sharingRequest:"",bundleBusy:false});
 const isDoctor = () => state.user?.role==="doctor";
 const reviewIdentity = item => JSON.stringify([item.patient.id,item.recommendation.review_key,item.recommendation.evidence_version,!!item.is_history]);
+const caseIdentity = item => JSON.stringify([item.patient.id,item.recommendation.review_key]);
+const caseLabel = patient => patient.label||("Case "+String(patient.id).slice(0,8));
 
 function notice(message,tone="info") { $("notice-text").textContent=message; $("notice").dataset.tone=tone; $("notice").hidden=!message; }
 function errorText(error) { return error.name === "AbortError" ? "The request was interrupted. Please try again." : error.message || "Something went wrong. Please try again."; }
@@ -40,6 +43,8 @@ function clearSession(message="") {
   state.controllers.clear();
   Object.assign(state,{user:null,csrf:"",documents:[],dashboard:null,profile:null,baseline:{},dirty:false,selected:null,extraction:null,refreshing:false,uploading:false,extracting:null,mutation:false,queue:[],dialog:null});
   Object.assign(state,{reviews:[],reviewDrafts:new Map(),doctorRefresh:state.doctorRefresh+1,doctorEvidence:null,evidenceRequest:state.evidenceRequest+1,polling:false});
+  Object.assign(state,{requests:[],replyDrafts:new Map(),requestDrafts:new Map(),sharingRequest:"",bundleBusy:false});
+  $("patient-review-requests").replaceChildren();$("patient-requests-section").hidden=true;$("document-share-panel").hidden=true;$("share-request-select").replaceChildren();$("share-recipient").textContent="";
   $("doctor-reviews").replaceChildren();$("doctor-pdf-viewer").src="about:blank";$("doctor-evidence").hidden=true;$("doctor-screen").hidden=true;
   for(const id of ["doctor-summary","doctor-error","doctor-evidence-title","doctor-evidence-status","dismissed-recommendations"])$(id).replaceChildren();
   for(const id of ["doctor-open-pdf","doctor-download-pdf"])$(id).removeAttribute("href");
@@ -96,6 +101,11 @@ function controls() {
   $("doctor-refresh").disabled=locked;
   document.querySelectorAll(".review-form button,.review-form select,.review-form textarea").forEach(item=>item.disabled=state.mutation);
   document.querySelectorAll(".review-submit").forEach(item=>item.disabled=locked||item.dataset.stale==="true");
+  document.querySelectorAll(".followup-request-form textarea,.patient-reply-form textarea,.patient-reply-form select").forEach(item=>item.disabled=state.mutation);
+  document.querySelectorAll(".followup-request-submit,.reply-submit").forEach(item=>item.disabled=locked||item.dataset.stale==="true");
+  document.querySelectorAll(".download-case-bundle").forEach(item=>item.disabled=state.bundleBusy);
+  $("share-document-button").disabled=locked||!state.selected||!state.requests.some(request=>request.id===$("share-request-select").value&&request.status!=="closed");
+  $("share-request-select").disabled=state.mutation;
 }
 function warnings(target,items) { $(target).replaceChildren(...(items||[]).map(value=>node("p",value,"warning-box"))); }
 function empty(title,text) { const box=node("div",undefined,"empty-state"); box.append(node("h3",title),node("p",text)); return box; }
@@ -103,16 +113,17 @@ async function refreshWorkspace() {
   if (!state.user||isDoctor()) return;
   const epoch=state.epoch, version=++state.refresh; state.refreshing=true; controls(); $("dashboard-loading").hidden=false;
   try {
-    const [documents,dashboard,profile]=await Promise.all([api(patientPath("/documents")),api(patientPath("/dashboard")),api(patientPath("/profile"))]);
+    const [documents,dashboard,profile,requests]=await Promise.all([api(patientPath("/documents")),api(patientPath("/dashboard")),api(patientPath("/profile")),api(patientPath("/review-requests"))]);
     if(epoch!==state.epoch||version!==state.refresh)return;
     state.documents=documents.documents; state.dashboard=dashboard; state.profile=profile;
-    renderLibrary(); renderDashboard(); renderProfile();
+    state.requests=requests.requests;const current=new Set(state.requests.filter(request=>request.status!=="closed").map(request=>request.id));for(const key of state.replyDrafts.keys())if(!current.has(key))state.replyDrafts.delete(key);
+    renderLibrary(); renderDashboard(); renderProfile();renderPatientRequests();renderDocumentShare();
   } catch(error) { if(epoch===state.epoch&&version===state.refresh) notice(errorText(error)+" Use Refresh to retry.","error"); }
   finally { if(epoch===state.epoch&&version===state.refresh) { state.refreshing=false; $("dashboard-loading").hidden=true; controls(); } }
 }
 function sourceButton(source,patient=null) {
   const page=Number.isInteger(source.source_page)&&source.source_page>0?source.source_page:1;
-  return button((source.filename||"Original PDF")+" · page "+page,()=>patient?openDoctorEvidence(patient,source,page):openDocument(source.document_id,page),"source-link");
+  return button((source.filename||(patient?"Anonymized report":"Original PDF"))+" · page "+page,()=>patient?openDoctorEvidence(patient,source,page):openDocument(source.document_id,page),"source-link");
 }
 function criterionMark(status) {
   const mark=node("span",undefined,"criterion-check");
@@ -209,6 +220,54 @@ function renderDashboard() {
   if(!questions.childNodes.length)questions.append(node("p","Mo has no follow-up questions for you right now.","muted small"));
   const date=new Date(data.generated_at); $("dashboard-updated").textContent=Number.isNaN(date.getTime())?"":"Updated "+date.toLocaleString(); controls();
 }
+function patientRequestCard(request) {
+  const card=node("article",undefined,"patient-request-card");card.dataset.requestId=request.id;
+  card.append(node("h3","From "+(request.doctor?.name||"your doctor")),node("p",human(request.status),"followup-meta"),compactMessage(request.message));
+  if(request.replies?.length){const replies=node("details",undefined,"patient-reply-history");replies.append(node("summary","Your replies ("+request.replies.length+")"));for(const reply of request.replies)replies.append(replyEntry(reply));card.append(replies);}
+  if(request.status==="closed"){card.append(node("p","This request is closed.","muted small"));return card;}
+  let draft=state.replyDrafts.get(request.id);if(!draft){draft={comment:"",documentId:"",error:""};state.replyDrafts.set(request.id,draft);}
+  const form=node("form",undefined,"patient-reply-form"),commentField=node("label",undefined,"field");commentField.append(node("span","Your reply (optional when sharing a PDF)"));
+  const comment=node("textarea");comment.name="comment";comment.maxLength=2000;comment.rows=2;comment.value=draft.comment;commentField.append(comment);
+  const documentField=node("label",undefined,"field");documentField.append(node("span","Share a PDF from your library (optional)"));
+  const select=node("select");select.name="document_id";const none=node("option","No PDF attached");none.value="";select.append(none);
+  for(const document of state.documents){const option=node("option",document.filename);option.value=document.id;select.append(option);}select.value=draft.documentId;
+  if(draft.documentId&&!state.documents.some(document=>document.id===draft.documentId)){draft.documentId="";select.value="";}
+  documentField.append(select);const error=node("p",draft.error,"inline-error reply-error");error.hidden=!draft.error;error.setAttribute("role","alert");
+  const submit=node("button","Send reply to "+(request.doctor?.name||"doctor"),"button primary reply-submit");submit.type="submit";
+  comment.addEventListener("input",()=>{draft.comment=comment.value;});select.addEventListener("change",()=>{draft.documentId=select.value;submit.textContent=select.value?"Share PDF with "+(request.doctor?.name||"doctor"):"Send reply to "+(request.doctor?.name||"doctor");});
+  form.addEventListener("submit",event=>{event.preventDefault();draft.comment=comment.value;draft.documentId=select.value;if(!draft.comment.trim()&&!draft.documentId){error.textContent="Write a comment or choose an existing PDF to share.";error.hidden=false;return;}sendPatientReply(request,draft.comment,draft.documentId?[draft.documentId]:[]);});
+  form.append(commentField,documentField,node("p","Only "+(request.doctor?.name||"the requesting doctor")+" receives this reply and any shared PDF.","muted small"),error,submit);card.append(form);return card;
+}
+function renderPatientRequests() {
+  const target=$("patient-review-requests"),active=document.activeElement,activeId=active?.closest(".patient-request-card")?.dataset.requestId,activeName=active?.name,start=active?.selectionStart,end=active?.selectionEnd;
+  const existing=new Map(Array.from(target.children,card=>[card.dataset.requestId,card])),keys=new Set(state.requests.map(request=>request.id));
+  for(const child of Array.from(target.children))if(!keys.has(child.dataset.requestId))child.remove();
+  const documents=JSON.stringify(state.documents.map(document=>[document.id,document.filename]));
+  state.requests.forEach((request,index)=>{const signature=JSON.stringify(request)+documents+":"+(state.replyDrafts.get(request.id)?.error||"");let card=existing.get(request.id);if(!card||card.dataset.signature!==signature){const replacement=patientRequestCard(request);replacement.dataset.signature=signature;if(card?.isConnected)card.replaceWith(replacement);card=replacement;}if(target.children[index]!==card)target.insertBefore(card,target.children[index]||null);});
+  $("patient-requests-section").hidden=!state.requests.length;
+  if(activeId&&activeName){const card=Array.from(target.children).find(card=>card.dataset.requestId===activeId),field=card?.querySelector('[name="'+activeName+'"]');if(field&&field!==document.activeElement){field.focus({preventScroll:true});if(typeof start==="number"&&field.setSelectionRange)field.setSelectionRange(start,end);}}
+  controls();
+}
+function renderDocumentShare() {
+  const open=state.requests.filter(request=>request.status!=="closed"),select=$("share-request-select"),selected=state.sharingRequest||select.value;
+  select.replaceChildren();for(const request of open){const option=node("option",(request.doctor?.name||"Doctor")+" — "+request.message.slice(0,80));option.value=request.id;select.append(option);}
+  select.value=open.some(request=>request.id===selected)?selected:open[0]?.id||"";state.sharingRequest=select.value;
+  $("document-share-panel").hidden=!state.selected||!open.length;
+  const request=open.find(request=>request.id===select.value);$("share-recipient").textContent=request?"Share this existing PDF only with "+request.doctor.name+". Your original stays in your library.":"";controls();
+}
+async function sendPatientReply(request,comment,documentIds,fromLibrary=false) {
+  if(busy()||isDoctor()||!state.user)return;const epoch=state.epoch;state.mutation=true;controls();
+  try {
+    const result=await api(patientPath("/review-requests/"+encodeURIComponent(request.id)+"/replies"),{method:"POST",body:JSON.stringify({comment:comment.trim(),document_ids:documentIds})});if(epoch!==state.epoch)return;
+    if(!fromLibrary)state.replyDrafts.delete(request.id);state.requests=state.requests.map(current=>current.id===request.id?result.request:current);
+    if(!fromLibrary){const card=Array.from($("patient-review-requests").children).find(card=>card.dataset.requestId===request.id);if(card)card.dataset.signature="";}
+    renderPatientRequests();renderDocumentShare();await refreshWorkspace();notice((documentIds.length?"PDF shared":"Reply sent")+" with "+(request.doctor?.name||"the requesting doctor")+". Your original documents are unchanged.");
+  } catch(error) {
+    if(epoch!==state.epoch)return;const message=errorText(error)+(error.status===422?" Nothing was shared. Choose a different PDF or send a comment.":" Your unsent reply is preserved.");
+    if(!fromLibrary){const draft=state.replyDrafts.get(request.id);if(draft)draft.error=message;renderPatientRequests();}notice(message,"error");
+    if([404,409].includes(error.status))await refreshWorkspace();
+  } finally {if(epoch===state.epoch){state.mutation=false;controls();}}
+}
 async function refreshDoctorInbox() {
   if(!isDoctor())return;
   const epoch=state.epoch,version=++state.doctorRefresh;state.refreshing=true;controls();$("doctor-loading").hidden=false;$("doctor-error").hidden=true;
@@ -216,8 +275,9 @@ async function refreshDoctorInbox() {
     const data=await api("/doctor/reviews");if(epoch!==state.epoch||version!==state.doctorRefresh)return;
     state.reviews=data.reviews;
     const current=new Set(state.reviews.filter(item=>!item.is_history).map(reviewIdentity));for(const key of state.reviewDrafts.keys())if(!current.has(key))state.reviewDrafts.delete(key);
+    const currentCases=new Set(state.reviews.filter(item=>!item.is_history).map(caseIdentity));for(const key of state.requestDrafts.keys())if(!currentCases.has(key))state.requestDrafts.delete(key);
     $("doctor-summary").textContent=(data.summary?.pending||0)+" awaiting review · "+(data.summary?.reviewed||0)+" reviewed";
-    if(state.doctorEvidence&&!state.reviews.some(item=>item.patient.id===state.doctorEvidence.patientId&&(item.recommendation.sources||[]).some(source=>source.document_id===state.doctorEvidence.documentId)))closeDoctorEvidence();
+    if(state.doctorEvidence&&!state.reviews.some(item=>item.patient.id===state.doctorEvidence.patientId&&(item.documents||[]).some(document=>document.id===state.doctorEvidence.documentId)))closeDoctorEvidence();
     renderDoctorReviews();
   } catch(error) {
     if(epoch===state.epoch&&version===state.doctorRefresh){$("doctor-error").textContent=errorText(error)+" Use Refresh inbox to retry.";$("doctor-error").hidden=false;if([403,404].includes(error.status)){state.reviews=[];state.reviewDrafts.clear();renderDoctorReviews();closeDoctorEvidence();}}
@@ -230,13 +290,72 @@ function reviewDraft(item) {
   else if(draft.version!==recommendation.evidence_version)draft.stale=true;
   return draft;
 }
+function compactMessage(text,className="followup-message") {
+  const box=node("div",undefined,className);box.append(node("p",String(text||"").length>320?String(text).slice(0,320).trimEnd()+"…":text||""));
+  if(String(text||"").length>320){const full=node("details",undefined,"full-message");full.append(node("summary","Read full message"),node("p",text));box.append(full);}return box;
+}
+function replyEntry(reply,patient=null) {
+  const entry=node("div",undefined,"followup-reply");if(reply.comment)entry.append(compactMessage(reply.comment));
+  const attachments=node("div",undefined,"followup-attachments");for(const document of reply.documents||[])attachments.append(sourceButton({document_id:document.id,filename:document.filename,source_page:1},patient));if(attachments.childNodes.length)entry.append(attachments);
+  const date=new Date(reply.created_at);if(!Number.isNaN(date.getTime()))entry.append(node("p",date.toLocaleString(),"muted small"));return entry;
+}
+function followupThread(requests,patient=null) {
+  const thread=node("details",undefined,"doctor-followups");const answered=requests.some(request=>request.status==="answered");thread.append(node("summary",(answered?"Patient replied · ":"")+"Follow-up conversation ("+requests.length+")"));
+  for(const request of requests){const section=node("section",undefined,"followup-thread-item");section.append(node("p",(request.doctor?.name||"Doctor")+" · "+human(request.status),"followup-meta"),compactMessage(request.message));for(const reply of request.replies||[])section.append(replyEntry(reply,patient));thread.append(section);}return thread;
+}
+function doctorSupportingDocuments(item) {
+  const section=node("section",undefined,"supporting-pdfs"),documents=Array.from(new Map((item.documents||[]).map(document=>[document.id,document])).values());
+  section.append(node("p","All supporting PDFs ("+documents.length+")","source-label"));const links=node("div",undefined,"supporting-pdf-links");
+  for(const document of documents){const source=(item.recommendation.sources||[]).find(source=>source.document_id===document.id);links.append(sourceButton({document_id:document.id,filename:document.filename,source_page:source?.source_page||1},item.patient));}
+  section.append(links);if(documents.length)section.append(button("Download all anonymized PDFs",()=>downloadCaseBundle(item),"text-button download-case-bundle"));return section;
+}
+function downloadBlob(blob,filename) {const url=URL.createObjectURL(blob),anchor=node("a");anchor.href=url;anchor.download=filename;document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+async function downloadCaseBundle(item) {
+  if(!isDoctor()||state.bundleBusy)return;const epoch=state.epoch;state.bundleBusy=true;controls();
+  try{const path="/doctor/patients/"+encodeURIComponent(item.patient.id)+"/reviews/"+encodeURIComponent(item.recommendation.review_key)+"/documents.zip?evidence_version="+encodeURIComponent(item.recommendation.evidence_version);const blob=await api(path,{blob:true});if(epoch!==state.epoch)return;downloadBlob(blob,"anonymized-case-"+String(item.patient.id).replace(/[^a-zA-Z0-9_-]/g,"").slice(0,12)+".zip");}
+  catch(error){if(epoch===state.epoch)notice(errorText(error)+(error.status===422?" The bundle was not created. One or more reports require manual anonymization.":" Refresh the case before trying again."),"error");}
+  finally{if(epoch===state.epoch){state.bundleBusy=false;controls();}}
+}
+function getRequestDraft(item) {
+  const key=caseIdentity(item);let draft=state.requestDrafts.get(key);
+  if(!draft){draft={message:"",version:item.recommendation.evidence_version,dirty:false,stale:false,error:""};state.requestDrafts.set(key,draft);}
+  if(draft.version!==item.recommendation.evidence_version){if(draft.dirty)draft.stale=true;else draft.version=item.recommendation.evidence_version;}
+  return draft;
+}
+function doctorRequestForm(item) {
+  const draft=getRequestDraft(item),disclosure=node("details",undefined,"request-disclosure");disclosure.open=draft.dirty||!!draft.error;disclosure.append(node("summary","Request more information"));
+  const form=node("form",undefined,"followup-request-form"),label=node("label",undefined,"field");label.append(node("span","What would you like the patient to clarify or share?"));
+  const message=node("textarea");message.name="message";message.rows=3;message.maxLength=2000;message.required=true;message.value=draft.message;label.append(message);
+  const hint=node("p",draft.stale?"This case changed. Review the latest evidence before sending your saved draft.":"Sending a request reserves this open case for you. Only you receive the patient's reply and shared reports.","muted small");
+  const error=node("p",draft.error,"inline-error followup-request-error");error.hidden=!draft.error;error.setAttribute("role","alert");
+  const submit=node("button","Send request to patient","button secondary followup-request-submit");submit.type="submit";submit.dataset.stale=String(draft.stale);
+  message.addEventListener("input",()=>{draft.message=message.value;draft.dirty=true;});
+  form.addEventListener("submit",event=>{event.preventDefault();draft.message=message.value;draft.dirty=true;if(!draft.message.trim()){error.textContent="Describe the information you need.";error.hidden=false;return;}saveDoctorRequest(item);});
+  form.append(label,hint,error,submit);
+  if(draft.stale)form.append(button("I have reviewed the current case",()=>{draft.version=item.recommendation.evidence_version;draft.stale=false;draft.error="";renderDoctorReviews();},"text-button"));
+  disclosure.append(form);return disclosure;
+}
+async function saveDoctorRequest(item) {
+  if(busy()||!isDoctor()||item.is_history)return;const key=caseIdentity(item),draft=getRequestDraft(item);if(draft.stale)return;
+  const epoch=state.epoch;state.mutation=true;controls();
+  try{await api("/doctor/patients/"+encodeURIComponent(item.patient.id)+"/reviews/"+encodeURIComponent(item.recommendation.review_key)+"/requests",{method:"POST",body:JSON.stringify({evidence_version:draft.version,message:draft.message.trim()})});if(epoch!==state.epoch)return;state.requestDrafts.delete(key);await refreshDoctorInbox();notice("Request sent. This open case is reserved for you; the patient's reply will appear here.");}
+  catch(error){if(epoch!==state.epoch)return;draft.error=errorText(error)+" Your message draft is preserved while this case remains available.";if([409,404].includes(error.status)){draft.stale=true;closeDoctorEvidence();await refreshDoctorInbox();notice("The case changed or is no longer available. The inbox has been refreshed.","error");}renderDoctorReviews();}
+  finally{if(epoch===state.epoch){state.mutation=false;controls();}}
+}
 function doctorReviewCard(item) {
   const recommendation=item.recommendation,key=reviewIdentity(item);
-  const card=recommendationCard(recommendation,item.patient);card.classList.add("doctor-review-card");card.dataset.reviewKey=recommendation.review_key;card.dataset.identity=key;
+  const card=recommendationCard({...recommendation,patient_name:caseLabel(item.patient)},item.patient);card.classList.add("doctor-review-card");card.dataset.reviewKey=recommendation.review_key;card.dataset.identity=key;
   card.dataset.evidenceVersion=recommendation.evidence_version;card.dataset.isHistory=String(!!item.is_history);
-  card.prepend(node("p",item.patient.name+" · @"+item.patient.username,"doctor-patient-identity"));
+  const demographics=[caseLabel(item.patient)];if(Number.isFinite(item.patient.age))demographics.push("Age "+item.patient.age);if(item.patient.sex)demographics.push(human(item.patient.sex));
+  card.prepend(node("p",demographics.join(" · "),"doctor-patient-identity"));
+  card.querySelector(":scope > .recommendation-person")?.remove();card.querySelector(":scope > .source-links")?.remove();card.querySelector(":scope > .source-label")?.remove();
+  card.insertBefore(doctorSupportingDocuments(item),card.querySelector(".recommendation-details"));
+  if(item.followups?.length)card.append(followupThread(item.followups,item.patient));
+  const caseStatus={pending:"Open for review",awaiting_patient:"Waiting for patient",answered:"Patient replied",resolved:"Completed"}[item.case_status||"pending"];
+  card.append(node("p",caseStatus,"case-status"));
   card.append(node("p","Original automated finding: "+human(recommendation.model_status||recommendation.status)+". Evidence and criteria above remain available for your review.","muted small"));
   if(item.is_history){card.append(node("p","Your completed review · read-only. New evidence is reviewed as a separate version.","review-history-note"));return card;}
+  card.append(doctorRequestForm(item));
   const draft=reviewDraft(item);
   const form=node("form",undefined,"review-form");form.dataset.identity=key;
   const decisionField=node("label",undefined,"field");decisionField.append(node("span","Your assessment"));
@@ -262,7 +381,7 @@ function renderDoctorReviews() {
   const existing=new Map(Array.from(target.querySelectorAll(".doctor-review-card"),card=>[card.dataset.identity,card]));
   const keys=new Set(items.map(reviewIdentity));for(const child of Array.from(target.children))if(!keys.has(child.dataset.identity))child.remove();
   items.forEach((item,index)=>{
-    const key=reviewIdentity(item),draft=item.is_history?null:reviewDraft(item),signature=JSON.stringify(item)+":"+(draft?.stale||false)+":"+(draft?.error||"");
+    const key=reviewIdentity(item),draft=item.is_history?null:reviewDraft(item),requestDraft=item.is_history?null:getRequestDraft(item),signature=JSON.stringify(item)+":"+(draft?.stale||false)+":"+(draft?.error||"")+":"+(requestDraft?.stale||false)+":"+(requestDraft?.error||"");
     let card=existing.get(key);if(!card||card.dataset.signature!==signature){const replacement=doctorReviewCard(item);replacement.dataset.signature=signature;if(card?.isConnected)card.replaceWith(replacement);card=replacement;}
     if(target.children[index]!==card)target.insertBefore(card,target.children[index]||null);
   });
@@ -289,12 +408,12 @@ function closeDoctorEvidence() {state.evidenceRequest++;state.doctorEvidence=nul
 async function openDoctorEvidence(patient,source,page) {
   if(!isDoctor())return;const epoch=state.epoch,version=++state.evidenceRequest;
   state.doctorEvidence={patientId:patient.id,documentId:source.document_id};
-  $("doctor-evidence").hidden=false;$("doctor-evidence-title").textContent=patient.name+" · "+source.filename;$("doctor-evidence-status").textContent="Checking access to the original PDF…";$("doctor-pdf-viewer").src="about:blank";
+  $("doctor-evidence").hidden=false;$("doctor-evidence-title").textContent=caseLabel(patient)+" · "+source.filename;$("doctor-evidence-status").textContent="Preparing the anonymized PDF…";$("doctor-pdf-viewer").src="about:blank";
   const path="/doctor/patients/"+encodeURIComponent(patient.id)+"/documents/"+encodeURIComponent(source.document_id)+"/file";
   try {
     await api(path,{blob:true});if(epoch!==state.epoch||version!==state.evidenceRequest)return;
-    $("doctor-pdf-viewer").src="/api/v1"+path+"#page="+page;$("doctor-open-pdf").href="/api/v1"+path+"#page="+page;$("doctor-download-pdf").href="/api/v1"+path+"?download=true";$("doctor-evidence-status").textContent="Original PDF · page "+page;$("doctor-evidence").scrollIntoView({block:"start",behavior:"smooth"});
-  } catch(error) {if(epoch===state.epoch&&version===state.evidenceRequest){closeDoctorEvidence();notice(errorText(error)+" Refresh the inbox to check current access.","error");}}
+    $("doctor-pdf-viewer").src="/api/v1"+path+"#page="+page;$("doctor-open-pdf").href="/api/v1"+path+"#page="+page;$("doctor-download-pdf").href="/api/v1"+path+"?download=true";$("doctor-evidence-status").textContent="Anonymized PDF · page "+page;$("doctor-evidence").scrollIntoView({block:"start",behavior:"smooth"});
+  } catch(error) {if(epoch===state.epoch&&version===state.evidenceRequest){closeDoctorEvidence();notice(errorText(error)+(error.status===422?" Manual anonymization is required. The original PDF is not available to doctors.":" Refresh the inbox to check current access."),"error");}}
 }
 async function pollReviews() {
   if(!state.user||document.visibilityState!=="visible"||busy()||state.polling||$("confirm-dialog").open)return;
@@ -326,7 +445,7 @@ async function openDocument(id,page=1) {
     if(epoch!==state.epoch||version!==state.selection)return;
     state.selected=doc;state.extraction=extraction;$("document-title").textContent=doc.filename;$("document-meta").textContent=Math.max(1,Math.round(doc.size_bytes/1024))+" KB · "+human(doc.status);
     $("pdf-viewer").src=fileUrl(id,page);$("open-pdf").href=fileUrl(id,page);$("download-pdf").href="/api/v1/patient/documents/"+encodeURIComponent(id)+"/file?download=true";$("pdf-page-label").textContent="Original PDF · page "+page;
-    renderExtraction();renderLibrary();$("viewer-content").scrollIntoView({block:"start",behavior:"smooth"});
+    renderExtraction();renderLibrary();renderDocumentShare();$("viewer-content").scrollIntoView({block:"start",behavior:"smooth"});
   }catch(error){if(epoch===state.epoch&&version===state.selection)notice(errorText(error)+" Select the document to retry.","error");}
   finally{if(epoch===state.epoch&&version===state.selection){$("viewer-loading").hidden=true;controls();}}
 }
@@ -401,6 +520,7 @@ async function executeConfirmation() {
     await api(patientPath(path),{method:"DELETE"});
     if(action.epoch!==state.epoch)return;
     state.refresh++;state.selection++;state.extraction=null;state.dashboard=null;
+    state.requests=[];if(action.kind!=="delete")state.replyDrafts.clear();renderPatientRequests();renderDocumentShare();
     if(action.kind!=="deleteall")state.dirty=false;
     state.profile=null;$("profile-suggestions").replaceChildren();$("profile-warnings").replaceChildren();
     if(action.kind==="deleteall") {
@@ -436,6 +556,8 @@ $("profile-form").addEventListener("submit",saveProfile);for(const field of fiel
 $("delete-button").addEventListener("click",()=>confirmAction("delete"));$("reset-button").addEventListener("click",()=>confirmAction("reset"));$("cancel-confirm").addEventListener("click",closeDialog);$("confirm-action").addEventListener("click",executeConfirmation);$("confirm-dialog").addEventListener("cancel",event=>{event.preventDefault();if(!state.mutation)closeDialog();});
 $("delete-all-button").addEventListener("click",()=>confirmAction("deleteall"));$("profile-delete-all-button").addEventListener("click",()=>confirmAction("deleteall"));
 $("doctor-refresh").addEventListener("click",refreshDoctorInbox);$("doctor-filter").addEventListener("change",renderDoctorReviews);$("doctor-close-evidence").addEventListener("click",closeDoctorEvidence);
+$("share-request-select").addEventListener("change",()=>{state.sharingRequest=$("share-request-select").value;renderDocumentShare();});
+$("share-document-button").addEventListener("click",()=>{const request=state.requests.find(request=>request.id===$("share-request-select").value&&request.status!=="closed");if(request&&state.selected)sendPatientReply(request,"",[state.selected.id],true);});
 setInterval(pollReviews,30000);window.addEventListener("focus",pollReviews);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pollReviews();});
 const initialEpoch=state.epoch;
 api("/auth/session").then(session=>{if(initialEpoch===state.epoch)return activate(session);}).catch(error=>{if(initialEpoch===state.epoch&&error.status!==401){$("auth-error").textContent=errorText(error)+" Sign in to retry.";$("auth-error").hidden=false;}});

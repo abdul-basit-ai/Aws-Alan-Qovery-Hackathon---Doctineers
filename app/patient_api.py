@@ -4,14 +4,14 @@ from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 from starlette.concurrency import run_in_threadpool
 
 from app import ingestion, patient_views
 from app.accounts import Accounts, InvalidCredentials, LoginThrottled, LOGIN_WINDOW, SESSION_TTL, Session, UsernameTaken
-from app.clinical_reviews import ClinicalReviews
+from app.clinical_reviews import ClinicalReviews, anonymized_filename
 from app.schemas import AnswerRequest, Document, Extraction
 from app.storage import Store
 
@@ -42,6 +42,22 @@ class ClinicalReviewPayload(PrivatePayload):
     decision: Literal["critical", "routine", "dismissed"]
     comment: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
     evidence_version: str = Field(min_length=1, max_length=128)
+
+
+class ReviewRequestPayload(PrivatePayload):
+    evidence_version: str = Field(min_length=1, max_length=128)
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class ReviewReplyPayload(PrivatePayload):
+    comment: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
+    document_ids: list[UUID] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode="after")
+    def require_reply_content(self):
+        if not self.comment and not self.document_ids:
+            raise ValueError("Enter a comment or choose a document to share.")
+        return self
 
 
 class ProfilePatch(PrivatePayload):
@@ -266,6 +282,16 @@ def include_patient_routes(application: FastAPI, accounts: Accounts, upload_limi
     def get_dashboard(session: Session = Depends(active_session), store: Store = Depends(read_workspace)):
         return reviews.patient_dashboard(session.user["id"], store)
 
+    @patient.get("/review-requests")
+    def review_requests(session: Session = Depends(active_session), store: Store = Depends(read_workspace)):
+        return {"requests": reviews.patient_requests(session.user["id"], store)}
+
+    @patient.post("/review-requests/{request_id}/replies", status_code=201)
+    def reply_to_review(request_id: UUID, payload: ReviewReplyPayload, session: Session = Depends(mutate),
+                        store: Store = Depends(write_workspace)):
+        document_ids = list(dict.fromkeys(str(identifier) for identifier in payload.document_ids))
+        return {"request": reviews.reply(session.user["id"], store, str(request_id), payload.comment, document_ids)}
+
     @patient.put("/assessment/patients/{patient_key}/answers/{question_id}")
     def answer_question(patient_key: str, question_id: str, payload: AnswerRequest,
                         session: Session = Depends(mutate), store: Store = Depends(write_workspace)):
@@ -286,11 +312,28 @@ def include_patient_routes(application: FastAPI, accounts: Accounts, upload_limi
         return {"review": reviews.save(session.user, str(patient_id), review_key,
                                        payload.evidence_version, payload.decision, payload.comment)}
 
+    @doctor.post("/patients/{patient_id}/reviews/{review_key}/requests", status_code=201)
+    def request_review_information(patient_id: UUID, review_key: str, payload: ReviewRequestPayload,
+                                   session: Session = Depends(mutate)):
+        return {"request": reviews.request_information(session.user, str(patient_id), review_key,
+                                                      payload.evidence_version, payload.message)}
+
+    @doctor.get("/patients/{patient_id}/reviews/{review_key}/documents.zip")
+    def review_document_bundle(patient_id: UUID, review_key: str, evidence_version: Annotated[str, Query(min_length=1, max_length=128)],
+                               session: Session = Depends(active_session)):
+        content = reviews.evidence_bundle(session.user["id"], str(patient_id), review_key, evidence_version)
+        return Response(content, media_type="application/zip",
+                        headers={"Content-Disposition": 'attachment; filename="Supporting-reports.zip"', "Cache-Control": "no-store"})
+
     @doctor.get("/patients/{patient_id}/documents/{document_id}/file")
     def review_document_file(patient_id: UUID, document_id: UUID, download: bool = False,
                              session: Session = Depends(active_session)):
-        store = reviews.evidence_store(session.user["id"], str(patient_id), str(document_id))
-        return pdf_response(store, str(document_id), download)
+        content = reviews.evidence_pdf(session.user["id"], str(patient_id), str(document_id))
+        disposition = "attachment" if download else "inline"
+        return Response(content, media_type="application/pdf", headers={
+            "Content-Disposition": f'{disposition}; filename="{anonymized_filename(str(document_id))}"',
+            "Content-Security-Policy": "default-src 'none'; frame-ancestors 'self'", "Cache-Control": "no-store",
+        })
 
     application.include_router(auth)
     application.include_router(patient)

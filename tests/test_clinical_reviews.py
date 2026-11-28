@@ -1,4 +1,5 @@
 import hashlib
+import io
 import json
 import os
 import sqlite3
@@ -13,6 +14,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
+from pypdf import PdfReader
 
 from app.clinical_reviews import _hash
 from app.main import create_app
@@ -72,6 +74,15 @@ class ClinicalReviewTests(unittest.TestCase):
     def evidence(self, doctor, patient_id, document_id, suffix=""):
         return doctor.get(f"{DOCTOR}/patients/{patient_id}/documents/{document_id}/file{suffix}")
 
+    def assert_anonymized(self, response, original):
+        self.assertEqual(response.status_code, 200, response.text if response.status_code != 200 else "")
+        self.assertNotEqual(response.content, original)
+        self.assertIn("Report-", response.headers["content-disposition"])
+        page = PdfReader(io.BytesIO(response.content)).pages[0].extract_text()
+        self.assertIn("ASAT", page)
+        self.assertNotIn("Claire Martin", page)
+        self.assertNotIn("12/03/1980", page)
+
     def test_existing_session_and_profile_migrate_to_patient_without_replacing_password(self):
         user_id = str(uuid4())
         salt = b"legacy-model-salt"
@@ -100,7 +111,7 @@ class ClinicalReviewTests(unittest.TestCase):
         doctor, doctor_user = self.account("doctor-one", "Dr One", "doctor")
         other, _ = self.account("doctor-two", "Dr Two", "doctor")
         document_id, content = self.upload(patient)
-        current = self.recommendation(doctor)
+        current = next(item for item in patient.get(DASHBOARD).json()["recommendations"] if item["critical"])
         model = {key: value for key, value in current.items() if key not in {"review_key", "evidence_version", "clinical_review"}}
         workspace = self.app.state.accounts.workspace(user["id"])
         assignment_version = uuid4().hex
@@ -139,7 +150,7 @@ class ClinicalReviewTests(unittest.TestCase):
             self.assertIn("snapshot was not stored", unavailable["rationale"])
             self.assertEqual(migrated.get(DOCTOR + "/reviews", headers=cookies(other)).json()["reviews"], [])
             pdf = migrated.get(f"{DOCTOR}/patients/{user['id']}/documents/{document_id}/file", headers=cookies(doctor))
-            self.assertEqual(pdf.content, content)
+            self.assert_anonymized(pdf, content)
 
     def test_only_doctors_see_shared_pending_evidence_and_mutations_require_csrf(self):
         patient, user = self.account("patient-one", "Claire Martin")
@@ -161,7 +172,7 @@ class ClinicalReviewTests(unittest.TestCase):
         self.assertTrue(recommendation["critical"])
         self.assertNotIn("care_team", patient.get(DASHBOARD).json())
         self.assertEqual(self.recommendation(other), recommendation)
-        self.assertEqual(self.evidence(other, user["id"], document_id).content, content)
+        self.assert_anonymized(self.evidence(other, user["id"], document_id), content)
         self.assertEqual(self.evidence(patient, user["id"], document_id).status_code, 403)
         self.assertEqual(self.write(patient, user["id"], recommendation).status_code, 403)
         self.assertEqual(self.write(doctor, user["id"], recommendation, headers={"X-CSRF-Token": "wrong"}).status_code, 403)
@@ -169,7 +180,7 @@ class ClinicalReviewTests(unittest.TestCase):
         self.assertEqual(self.write(doctor, user["id"], recommendation, comment="x" * 2001).status_code, 422)
         self.assertEqual(self.evidence(doctor, user["id"], unrelated_id).status_code, 404)
         file = self.evidence(doctor, user["id"], document_id)
-        self.assertEqual(file.content, content)
+        self.assert_anonymized(file, content)
         self.assertIn("inline", file.headers["content-disposition"])
         self.assertIn("frame-ancestors 'self'", file.headers["content-security-policy"])
         self.assertIn("attachment", self.evidence(doctor, user["id"], document_id, "?download=true").headers["content-disposition"])
@@ -179,6 +190,7 @@ class ClinicalReviewTests(unittest.TestCase):
         doctors = [self.account("doctor-one", "Dr One", "doctor"), self.account("doctor-two", "Dr Two", "doctor")]
         document_id, content = self.upload(patient)
         original = self.recommendation(doctors[0][0])
+        original_patient = next(item for item in patient.get(DASHBOARD).json()["recommendations"] if item["critical"])
         self.assertEqual(self.recommendation(doctors[1][0]), original)
         self.assertEqual(patient.get(DASHBOARD).json()["summary"]["needs_review"], 1)
         start = threading.Barrier(2)
@@ -200,7 +212,7 @@ class ClinicalReviewTests(unittest.TestCase):
         self.assertEqual(self.write(winner, user["id"], original, "critical").status_code, 409)
         self.assertEqual(loser.get(DOCTOR + "/reviews").json(), {"reviews": [], "summary": {"pending": 0, "reviewed": 0}})
         self.assertEqual(self.evidence(loser, user["id"], document_id).status_code, 404)
-        self.assertEqual(self.evidence(winner, user["id"], document_id).content, content)
+        self.assert_anonymized(self.evidence(winner, user["id"], document_id), content)
         inbox = winner.get(DOCTOR + "/reviews").json()
         self.assertEqual(inbox["summary"], {"pending": 0, "reviewed": 1})
         entry, = inbox["reviews"]
@@ -218,7 +230,7 @@ class ClinicalReviewTests(unittest.TestCase):
         self.assertEqual((recommendation["model_critical"], recommendation["model_status"], recommendation["model_severity"]),
                          (original["critical"], original["status"], original["severity"]))
         for field in ("rationale", "criteria", "evidence", "computed", "sources"):
-            self.assertEqual(recommendation[field], original[field])
+            self.assertEqual(recommendation[field], original_patient[field])
         self.assertEqual(dashboard["summary"]["needs_review"], 0)
         with TestClient(create_app()) as restarted:
             cookie = f"{SESSION_COOKIE}={patient.cookies[SESSION_COOKIE]}"

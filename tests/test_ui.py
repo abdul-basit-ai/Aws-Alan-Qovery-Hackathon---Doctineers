@@ -53,6 +53,10 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         self.resolved_elsewhere = False
         self.doctor_history = []
         self.doctor_expired = False
+        self.followups = []
+        self.fail_anonymization = False
+        self.fail_share = False
+        self.fail_request_conflict = False
         self.calls = []
         self.fail_extract = False
         self.review_extract = False
@@ -91,6 +95,25 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
     def review(self, decision="routine", comment="Synthetic doctor feedback."):
         return {"decision": decision, "comment": comment, "doctor": {"id": "synthetic-doctor", "name": "Dr Example"}, "reviewed_at": "2026-11-28T12:00:00Z"}
 
+    def request_fixture(self, identifier="synthetic-request", doctor_name="Dr Example"):
+        return {"id": identifier, "review_key": "synthetic-review-key", "doctor": {"id": identifier + "-doctor", "name": doctor_name}, "message": "Please share an existing report or clarify the treatment history.", "status": "awaiting_patient", "created_at": "2026-11-28T12:00:00Z", "replies": []}
+
+    def doctor_item(self, history=False):
+        recommendation = self.recommendation()
+        recommendation["patient_name"] = "Case A104"
+        for source in recommendation["sources"]:
+            source["filename"] = "Report-a104.pdf"
+        documents = [{"id": DOCUMENT["id"], "filename": "Report-a104.pdf"}, {"id": "synthetic-extra", "filename": "Report-b205.pdf"}]
+        followups = copy.deepcopy(self.followups)
+        for request in followups:
+            if history:
+                request["status"] = "closed"
+            for reply in request["replies"]:
+                for document in reply["documents"]:
+                    document["filename"] = "Report-a104.pdf"
+        status = "resolved" if history else "answered" if any(request["status"] == "answered" for request in followups) else "awaiting_patient" if followups else "pending"
+        return {"patient": {"id": "synthetic-patient-account", "label": "Case A104", "name": "Case A104", "age": 54, "sex": "female"}, "recommendation": recommendation, "is_history": history, "documents": documents, "followups": followups, "case_status": status}
+
     def fulfill(self, route, payload=None, status=200):
         route.fulfill(status=status, content_type="application/json", body="" if status == 204 else json.dumps(payload))
 
@@ -118,10 +141,29 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
             if self.doctor_expired:
                 self.fulfill(route, {"detail": "Session expired"}, 401)
             else:
-                pending = [] if self.review_decision or self.resolved_elsewhere else [{"patient": {"id": "synthetic-patient-account", "name": "Alex Example", "username": "alex.test"}, "recommendation": self.recommendation(), "is_history": False}]
+                pending = [] if self.review_decision or self.resolved_elsewhere else [self.doctor_item()]
                 self.fulfill(route, {"reviews": pending + self.doctor_history, "summary": {"pending": len(pending), "reviewed": len(self.doctor_history)}})
         elif path.startswith("/doctor/patients/") and path.endswith("/file"):
-            route.fulfill(status=200, content_type="application/pdf", body=b"%PDF-1.4\n%%EOF")
+            if self.fail_anonymization:
+                self.fulfill(route, {"detail": "This PDF requires manual anonymization."}, 422)
+            else:
+                route.fulfill(status=200, content_type="application/pdf", body=b"%PDF-1.4\n%%EOF")
+        elif path.startswith("/doctor/patients/") and path.endswith("/documents.zip"):
+            if self.fail_anonymization:
+                self.fulfill(route, {"detail": "This PDF requires manual anonymization."}, 422)
+            else:
+                route.fulfill(status=200, content_type="application/zip", body=b"PK synthetic anonymized archive")
+        elif path.startswith("/doctor/patients/") and path.endswith("/requests"):
+            payload = request.post_data_json
+            if self.fail_request_conflict:
+                self.review_version = "synthetic-v2"
+                self.fulfill(route, {"detail": "Case evidence changed"}, 409)
+            else:
+                self.assertEqual(payload["evidence_version"], self.review_version)
+                followup = self.request_fixture()
+                followup["message"] = payload["message"]
+                self.followups.append(followup)
+                self.fulfill(route, {"request": followup}, 201)
         elif path.startswith("/doctor/patients/") and "/reviews/" in path:
             payload = request.post_data_json
             if self.resolved_elsewhere:
@@ -132,8 +174,22 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
             else:
                 self.assertEqual(payload["evidence_version"], self.review_version)
                 self.review_decision = self.review(payload["decision"], payload["comment"])
-                self.doctor_history.append({"patient": {"id": "synthetic-patient-account", "name": "Alex Example", "username": "alex.test"}, "recommendation": self.recommendation(), "is_history": True})
+                self.doctor_history.append(self.doctor_item(True))
                 self.fulfill(route, {"review": self.review_decision})
+        elif path == "/patient/review-requests":
+            self.fulfill(route, {"requests": self.followups})
+        elif path.startswith("/patient/review-requests/") and path.endswith("/replies"):
+            followup = next(item for item in self.followups if item["id"] == path.split("/")[3])
+            payload = request.post_data_json
+            if followup["status"] == "closed":
+                self.fulfill(route, {"detail": "This request is closed"}, 409)
+            elif self.fail_share and payload.get("document_ids"):
+                self.fulfill(route, {"detail": "This PDF cannot be anonymized safely"}, 422)
+            else:
+                followup["replies"].append({"id": "synthetic-reply-" + str(len(followup["replies"])), "comment": payload.get("comment", ""), "created_at": "2026-11-28T13:00:00Z", "documents": [{"id": identifier, "filename": next(document["filename"] for document in self.documents if document["id"] == identifier)} for identifier in payload.get("document_ids", [])]})
+                followup["status"] = "answered"
+                self.review_version = "synthetic-replied-version"
+                self.fulfill(route, {"request": followup}, 201)
         elif path == "/patient/documents" and method == "GET":
             self.fulfill(route, {"documents": self.documents})
         elif path == "/patient/documents" and method == "DELETE":
@@ -590,7 +646,7 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         expect(self.page.locator("#doctor-pdf-viewer")).to_have_attribute("src", "/api/v1/doctor/patients/synthetic-patient-account/documents/synthetic-labs/file#page=2")
         self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
         self.page.locator("#doctor-close-evidence").click()
-        self.page.locator(".doctor-review-card textarea").fill("Private draft")
+        self.page.locator(".doctor-review-card .review-form textarea").fill("Private draft")
         self.page.screenshot(path=str(self.output / "doctor-inbox-mobile.png"), full_page=True)
         self.doctor_expired = True
         self.page.locator("#doctor-refresh").click()
@@ -598,6 +654,90 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         expect(self.page.locator("#doctor-reviews")).to_be_empty()
         expect(self.page.locator("#doctor-pdf-viewer")).to_have_attribute("src", "about:blank")
         expect(self.page.locator("#auth-error")).to_contain_text("session expired")
+
+    def test_anonymous_case_bundle_request_and_owner_reply_thread(self):
+        self.role = "doctor"
+        self.start()
+        card = self.page.locator(".doctor-review-card")
+        expect(card.locator(".doctor-patient-identity")).to_have_text("Case A104 · Age 54 · female")
+        self.assertNotIn("Alex Example", card.inner_text())
+        self.assertNotIn("alex.test", card.inner_text())
+        self.assertNotIn(DOCUMENT["filename"], card.inner_text())
+        expect(card.locator(".supporting-pdf-links .source-link")).to_have_count(2)
+        with self.page.expect_download() as download, self.page.expect_request("**/documents.zip?**") as bundle_request:
+            card.locator(".download-case-bundle").click()
+        self.assertTrue(download.value.suggested_filename.startswith("anonymized-case-"))
+        self.assertIn("evidence_version=synthetic-v1", bundle_request.value.url)
+        expect(card.locator(".request-disclosure")).not_to_have_attribute("open", "")
+        card.locator(".request-disclosure > summary").click()
+        message = card.locator(".followup-request-form textarea")
+        message.fill("Please clarify your treatment and share the existing report.")
+        self.fail_request_conflict = True
+        card.locator(".followup-request-submit").click()
+        expect(card.locator(".followup-request-error")).to_contain_text("Case evidence changed")
+        expect(message).to_have_value("Please clarify your treatment and share the existing report.")
+        self.fail_request_conflict = False
+        card.get_by_role("button", name="I have reviewed the current case").click()
+        card.locator(".followup-request-submit").click()
+        expect(card.locator(".case-status")).to_have_text("Waiting for patient")
+        expect(card.locator(".request-disclosure")).not_to_have_attribute("open", "")
+        self.followups[0]["status"] = "answered"
+        self.followups[0]["replies"] = [{"id": "reply-example", "comment": "Treatment unchanged; the report is attached.", "created_at": "2026-11-28T13:00:00Z", "documents": [{"id": DOCUMENT["id"], "filename": DOCUMENT["filename"]}]}]
+        self.review_version = "answered-v3"
+        self.page.locator("#doctor-refresh").click()
+        expect(card.locator(".case-status")).to_have_text("Patient replied")
+        card.locator(".doctor-followups > summary").click()
+        expect(card.locator(".followup-reply")).to_contain_text("Treatment unchanged")
+        expect(card.locator(".followup-attachments")).to_contain_text("Report-a104.pdf")
+        card.locator(".review-form textarea").fill("Follow-up reviewed.")
+        card.locator(".review-submit").click()
+        self.page.locator("#doctor-filter").select_option("reviewed")
+        expect(card.locator(".followup-request-form")).to_have_count(0)
+        expect(card.locator(".review-form")).to_have_count(0)
+        expect(card.locator(".case-status")).to_have_text("Completed")
+
+    def test_patient_comment_and_one_click_share_use_existing_library(self):
+        self.followups = [self.request_fixture("request-one", "Dr One"), self.request_fixture("request-two", "Dr Two")]
+        self.start()
+        first = self.page.locator('.patient-request-card[data-request-id="request-one"]')
+        first.locator("textarea").fill("Please keep my unsent reply.")
+        self.page.locator("#refresh-button").click()
+        expect(first.locator("textarea")).to_have_value("Please keep my unsent reply.")
+        self.select_document()
+        self.page.locator("#share-request-select").select_option("request-two")
+        expect(self.page.locator("#share-recipient")).to_contain_text("only with Dr Two")
+        self.fail_share = True
+        self.page.locator("#share-document-button").click()
+        expect(self.page.locator("#notice")).to_contain_text("Nothing was shared")
+        self.assertEqual(self.followups[1]["replies"], [])
+        self.fail_share = False
+        self.page.locator("#share-document-button").click()
+        expect(self.page.locator("#notice")).to_contain_text("PDF shared with Dr Two")
+        self.assertEqual(self.followups[1]["replies"][0]["documents"], [{"id": DOCUMENT["id"], "filename": DOCUMENT["filename"]}])
+        self.assertEqual(self.followups[0]["replies"], [])
+        self.assertEqual(len(self.documents), 1)
+        self.assertFalse(any(method == "POST" and path == "/patient/documents" for method, path, _, _ in self.calls))
+        self.page.locator("#tab-dashboard").click()
+        expect(first.locator("textarea")).to_have_value("Please keep my unsent reply.")
+        first.locator(".reply-submit").click()
+        expect(self.page.locator("#notice")).to_contain_text("Reply sent with Dr One")
+        self.assertEqual(self.followups[0]["replies"][0]["comment"], "Please keep my unsent reply.")
+        self.assertEqual(self.followups[0]["replies"][0]["documents"], [])
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
+
+    def test_unsafe_anonymized_pdf_and_bundle_never_open_original(self):
+        self.role = "doctor"
+        self.fail_anonymization = True
+        self.start()
+        card = self.page.locator(".doctor-review-card")
+        card.locator(".supporting-pdf-links .source-link").first.click()
+        expect(self.page.locator("#notice")).to_contain_text("Manual anonymization is required")
+        expect(self.page.locator("#doctor-pdf-viewer")).to_have_attribute("src", "about:blank")
+        expect(self.page.locator("#doctor-open-pdf")).not_to_have_attribute("href", "/api/v1/patient/documents/synthetic-labs/file")
+        card.locator(".download-case-bundle").click()
+        expect(self.page.locator("#notice")).to_contain_text("bundle was not created")
+        self.assertFalse(any(path.startswith("/patient/") for _, path, _, _ in self.calls))
 
 
 if __name__ == "__main__":

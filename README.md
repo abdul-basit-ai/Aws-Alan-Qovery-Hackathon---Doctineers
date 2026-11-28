@@ -12,6 +12,8 @@ Live app: [Open Mo](https://z85bc093c-z71d7918a-gtw.z3bfa4a28.rustrocks.me). Cre
 - Dashboard, Documents and Profile tabs: editable demographics, sourced profile suggestions and original PDF previews.
 - A dashboard using all the patient's documents, with severity/status labels, linked PDF evidence and expandable criteria, quotes and guideline citations.
 - All platform doctors receive pending clinical reviews in a shared inbox. The first doctor to resolve an item keeps it in their own review history; it disappears for other doctors. Decisions and comments appear on the patient dashboard. Changes to supporting data require a fresh review.
+- Doctors receive identity-redacted evidence PDFs and anonymous case labels, with all contributing reports available together. Patient originals are preserved.
+- A doctor can request information and follow the case; the patient replies with a comment or shares an existing library PDF directly with that doctor.
 - PDF intake, authenticated original-file retrieval, individual deletion and a confirmed Delete all documents action in Documents and Profile. Bulk deletion removes PDFs and derived data while preserving your account and manually entered profile.
 - Local PDF extraction with complete page text, layout, tables, narrative sections and evidence-linked measurements, plus validated external extraction submissions.
 - Recursive, repeatable batch ingestion and full JSON/text exports with a dated patient timeline.
@@ -46,7 +48,15 @@ The local launcher loads supported settings from the ignored `.env` without over
 
 Create a doctor account with the Doctor role. Flagged recommendations automatically enter every doctor's shared inbox; patients do not choose a doctor. The first doctor to submit a decision and comment resolves that version. It leaves all pending inboxes and remains in the resolver's read-only review history. Patients see the doctor's name, comment and decision. Routine removes clinical-review priority; wrongly flagged items remain visible as dismissed. Changed supporting data creates a new pending review. Deleting documents or clearing extractions removes associated stored review history. See the [doctor review contract](docs/doctor-review-contract.md).
 
-The shared doctor workflow and compact UI are deployed from commit `4adb663`. Qovery deployments remain manual and are performed only when explicitly requested.
+The shared doctor workflow and compact UI are deployed from commit `4adb663`. The anonymized-document and follow-up additions are source changes awaiting a separate deployment request. Qovery deployments remain manual.
+
+## Anonymized evidence and follow-up
+
+Doctor-facing cases hide patient names, usernames, dates of birth and social-security identifiers in the JSON, filenames and generated PDF copies. Age, sex, weight and clinical content are retained. Every document contributing to the recommendation is listed; doctors can open individual anonymized PDFs or download the full evidence bundle. The patient still sees their unchanged original PDFs.
+
+A doctor can request documents or a comment before making a decision. That request reserves the open case for that doctor. Patients see requests on their dashboard and can reply with a comment, choose an existing library document, or use Share with doctor from a selected document. Responses and anonymized attachments return only to the doctor following the case. Source changes keep an open follow-up with its owner; final resolution closes its requests and retains the resolver's history.
+
+Automated identity removal supports selectable-text PDFs and recognized identity fields. Unsupported image/scanned documents are blocked from doctor delivery rather than falling back to an original. This is identity redaction with defined detection limits, not a guarantee of complete anonymization of arbitrary clinical narratives. See the [anonymized follow-up contract](docs/anonymized-followup-contract.md).
 
 ## Connect the team components
 

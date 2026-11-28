@@ -2,9 +2,15 @@
 
 ## Goal
 
-Extend the patient prevention workspace with doctor accounts, automatic shared clinical-review routing, atomic resolution, resolver-only history and evidence-linked comments/decisions. Preserve extraction, patient data, teammate rules and handoff. Publish to main without deploying until explicitly requested.
+Extend the shared doctor-review workspace with identity-redacted PDFs and payloads, all-document evidence bundles, doctor-owned follow-up requests and one-click patient library sharing/comment replies. Preserve extraction, patient data, teammate rules and handoff. Publish to main and redeploy the existing Qovery application on the latest explicit request.
 
 ## Current instructions
+
+- User now explicitly requests redeployment including anonymous PDF/follow-up features and Alan logo. Reuse the existing mo-api service, volume and secrets; verify deployment and public readiness. This supersedes the preparation-only boundary for this update.
+
+- Replace the Mo logo with Alan?s official logo on sign-in and app headers. This supersedes the original-brand-assets restriction for the requested logo only; root owns web/alan-logo.svg and frontend peer owns placement.
+
+- Add anonymized doctor PDFs removing patient name, SSN/INS/NIR and DOB while retaining age/sex/weight; include every contributing document. Also add doctor requests and patient one-click library sharing/comment replies to the doctor following the case. Preserve patient originals, push main, do not redeploy without another request.
 
 - User explicitly requested redeployment. Deploy application commit4adb663 on the existing mo-api Qovery service, preserve its volume/secrets/settings and verify public readiness. This authorizes this deployment only; future deployments still require a request.
 
@@ -53,6 +59,8 @@ Extend the patient prevention workspace with doctor accounts, automatic shared c
 
 ## Owners
 
+- Anonymous follow-up: pdf_validation owns anonymization helper/dependency/PDF tests; pdf_ingestion owns doctor API/review/follow-up state and backend tests; api owns web files/UI tests. Root assembles docs/worklog/Git and end-to-end checks. Shared interface: docs/anonymized-followup-contract.md; peers coordinate directly.
+
 - Shared review queue correction: pdf_ingestion owns review/accounts/API backend and clinical-review tests; api owns web/ and UI tests; root owns docs/worklog/Git/handoff and integrated verification. Follow docs/doctor-review-contract.md and coordinate directly.
 
 - Doctor review: root assembles docs/worklog/Git and integrated verification; pdf_ingestion owns accounts/patient API/new review service and targeted backend tests; api owns web files and targeted UI tests. Shared interface: docs/doctor-review-contract.md. Peers coordinate directly, with no overlapping writes.
@@ -78,6 +86,11 @@ Extend the patient prevention workspace with doctor accounts, automatic shared c
 - Prevention rules: Juliette's session owns app/prevention.py, tests/test_prevention.py, the assessment endpoints/answers table and the Prevention check panel (web/index.html, web/app.js, web/styles.css additions). Merged from feat/prevention-rules as 06aaefa on renewed explicit authorization; clinical logic is preserved in the patient redesign.
 
 ## Unfinished work
+
+- [x] Build and integrate safe anonymized PDF/doctor payload delivery for all supporting documents.
+- [x] Add case-owner doctor follow-up requests, patient library sharing/comments and complete focused verification before main publication.
+- [x] Replace header/sign-in Mo logo with the official Alan asset and verify desktop/mobile sizing.
+- [ ] Publish this update and redeploy the existing Qovery app, then verify the public release.
 
 - [x] Replace assigned routing with a shared pending queue, atomic resolution and resolver-only history; remove selection UI and verify two-doctor contention.
 
@@ -270,3 +283,9 @@ Extend the patient prevention workspace with doctor accounts, automatic shared c
 - Redeployment started from clean published main4adb663. Existing target mo-api/Firstbuild, persistent10GiB volume and application secrets are retained. Prior focused tests stand; perform only deployment/readiness and public schema/static checks. Qovery-deploy skill reused; native Windows tracking remains unsupported.
 
 - Redeployment4adb663 completed successfully: build16s, application rollout47s, router16s. Qovery reportsDEPLOYED and its deployed Git commit matches exactly. Public readiness200, doctor signup role/password minimum4, removal of assignment routes, unauthorized doctor access401, and byte-normalized HTML/JS/CSS match all pass. No repeated functional suite or live-data mutations were needed. Existing storage/secrets and manual-only deployment setting are preserved. Documentation updated; future deployments require another explicit request.
+
+- New request extends the shared queue with anonymized evidence and follow-up. A first doctor request claims the open case so replies reach that doctor only; final resolution retains existing first-resolver/history behavior. Patient originals remain intact. PDF skill read and artifact marker succeeded once. Official PyMuPDF redaction/sanitization docs and1.26.7 wheel availability checked; generated copies must physically remove text, not overlay it, and unsupported scans must fail closed.
+
+- Anonymous PDF/follow-up implementation complete. Five PDF tests cover all20demo PDFs and45clinical rows;9backend tests cover claims, concurrency, replies, history and deletion;4focused UI cases pass. Integrated actual-browser journey passed two-doctor ownership, source-change retention, all3supporting redacted PDFs/ZIP, one-click patient library sharing/comment, clinician feedback and unchanged originals. Harness initially treated the ZIP button as an anchor; corrected only that harness before successful completion.
+- Official Alan homepage SVG stored locally and used on auth/header at120px desktop/100px mobile. Desktop and390px screenshots visually checked. Requested identifiers are masked in supported text PDFs and doctor JSON; scanned/image-bearing/unsupported PDFs fail closed with manual-anonymization guidance. No universal free-text de-identification claim.
+- User explicitly requested redeploy after integration. Qovery-deploy skill reused, native Windows tracking unsupported. Existing approved AWS Paris/mo-api plan, volume and secrets retained; no new infrastructure needed.

@@ -177,6 +177,10 @@ def include_patient_routes(application: FastAPI, accounts: Accounts, upload_limi
     async def upload(file: UploadFile = File(...), store: Store = Depends(write_workspace)):
         return await upload_pdf(store, file, upload_limit)
 
+    @patient.delete("/documents")
+    def delete_documents(store: Store = Depends(write_workspace)) -> dict[str, int]:
+        return {"documents_deleted": store.delete_documents()}
+
     @patient.get("/documents/{document_id}", response_model=Document)
     def document(document_id: UUID, store: Store = Depends(read_workspace)):
         return store.get(str(document_id))

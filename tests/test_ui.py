@@ -50,6 +50,9 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         self.fail_extract = False
         self.review_extract = False
         self.fail_reset = False
+        self.fail_delete_all = False
+        self.delay_document = False
+        self.pending_document = None
         self.delay_extract = False
         self.pending_extract = None
         self.delay_dashboard = False
@@ -92,6 +95,16 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
             self.fulfill(route, status=204)
         elif path == "/patient/documents" and method == "GET":
             self.fulfill(route, {"documents": self.documents})
+        elif path == "/patient/documents" and method == "DELETE":
+            if self.fail_delete_all:
+                self.fulfill(route, {"detail": "Document storage is temporarily unavailable."}, 503)
+            else:
+                count = len(self.documents)
+                self.documents.clear()
+                self.extractions.clear()
+                self.profile["suggestions"] = []
+                self.profile["warnings"] = []
+                self.fulfill(route, {"documents_deleted": count})
         elif path == "/patient/documents" and method == "POST":
             identifier = "synthetic-upload-" + str(len(self.documents))
             document = {**DOCUMENT, "id": identifier, "filename": identifier + ".pdf", "status": "awaiting_extraction", "page_count": None}
@@ -146,7 +159,10 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
                 self.extractions.pop(identifier, None)
                 self.fulfill(route, status=204)
             else:
-                self.fulfill(route, document)
+                if self.delay_document:
+                    self.pending_document = route
+                else:
+                    self.fulfill(route, document)
         else:
             self.fail("Unexpected API request: " + method + " " + path)
 
@@ -261,6 +277,8 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         self.upload(3)
         expect(self.page.locator("#upload-queue")).to_contain_text("Extracting")
         expect(self.page.locator("#reset-button")).to_be_disabled()
+        expect(self.page.locator("#delete-all-button")).to_be_disabled()
+        expect(self.page.locator("#profile-delete-all-button")).to_be_disabled()
         self.page.locator("#cancel-queue").click()
         self.fulfill(self.pending_extract, EXTRACTION)
         expect(self.page.locator("#upload-queue .queue-item[data-state=cancelled]")).to_have_count(2)
@@ -298,6 +316,55 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         self.page.locator("#confirm-action").click()
         expect(self.page.locator("#library-count")).to_have_text("0 files")
         expect(self.page.locator("#pdf-viewer")).to_have_attribute("src", "about:blank")
+
+    def test_delete_all_cancel_error_retry_preserves_account_and_profile_draft(self):
+        self.start()
+        self.select_document()
+        self.page.locator("#delete-all-button").click()
+        expect(self.page.locator("#confirm-description")).to_contain_text("every original PDF")
+        expect(self.page.locator("#confirm-description")).to_contain_text("saved prevention answers")
+        self.assertEqual(self.page.evaluate("document.activeElement.id"), "cancel-confirm")
+        self.page.keyboard.press("Escape")
+        self.assertFalse(any(method == "DELETE" for method, _, _, _ in self.calls))
+        self.assertEqual(self.page.evaluate("document.activeElement.id"), "delete-all-button")
+        self.page.locator("#tab-profile").click()
+        self.page.locator("#profile-name").fill("Unsaved Example")
+        self.page.locator("#profile-delete-all-button").click()
+        expect(self.page.locator("#confirm-detail")).to_contain_text("Your account and saved personal details remain")
+        self.fail_delete_all = True
+        self.page.locator("#confirm-action").click()
+        expect(self.page.locator("#confirm-error")).to_contain_text("Please retry")
+        self.assertEqual(len(self.documents), 1)
+        self.fail_delete_all = False
+        self.page.locator("#confirm-action").click()
+        expect(self.page.locator("#confirm-dialog")).not_to_be_visible()
+        expect(self.page.locator("#library-count")).to_have_text("0 files")
+        expect(self.page.locator("#pdf-viewer")).to_have_attribute("src", "about:blank")
+        expect(self.page.locator("#profile-name")).to_have_value("Unsaved Example")
+        expect(self.page.locator("#save-profile")).to_be_enabled()
+        expect(self.page.locator("#account-name")).to_have_text("Alex Example")
+        self.assertEqual(self.profile["name"], "Alex Example")
+        self.assertTrue(self.authenticated)
+        self.assertFalse(any(method == "PATCH" for method, _, _, _ in self.calls))
+        self.page.locator("#tab-dashboard").click()
+        expect(self.page.locator("#summary-documents")).to_have_text("0")
+        expect(self.page.locator("#summary-recommendations")).to_have_text("0")
+
+    def test_delete_all_mobile_ignores_late_document_response(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.start()
+        self.delay_document = True
+        self.documents_tab()
+        self.page.locator(".document-item").first.click()
+        expect(self.page.locator("#viewer-loading")).to_be_visible()
+        self.page.locator("#delete-all-button").click()
+        self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
+        self.page.locator("#confirm-action").click()
+        expect(self.page.locator("#library-count")).to_have_text("0 files")
+        self.fulfill(self.pending_document, DOCUMENT)
+        expect(self.page.locator("#pdf-viewer")).to_have_attribute("src", "about:blank")
+        expect(self.page.locator("#viewer-content")).not_to_be_visible()
+        expect(self.page.locator("#extraction-content")).to_be_empty()
 
     def test_logout_blocks_late_dashboard_and_clears_private_dom(self):
         self.start()

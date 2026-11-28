@@ -24,6 +24,8 @@ Failed extraction retains the original and exposes Extract PDF for retry. Re-ext
 
 Deleting a document requires a native confirmation dialog. Clear extracted data explicitly removes all account extracted text, observations, full artifacts, matching results and saved prevention answers while keeping uploaded PDFs and existing exported files. Cancel and Escape make no mutation. Failures preserve state and allow retry. Conflicting operations disable reset. These actions affect only the signed-in account.
 
+Delete all documents is available in Documents and the Profile data-management panel. Its separate confirmation explicitly removes every original PDF, extracted result and saved prevention answer using authenticated `DELETE /api/v1/patient/documents`. The account, saved personal profile and unsaved profile draft remain. Cancel is initially focused, Escape cancels, failures permit retry, and upload/extraction/refresh operations disable both entry points. Success clears the PDF viewer, selection, queued filenames and derived dashboard results; an older document response cannot restore them. Previously exported files are unaffected.
+
 ## Profile
 
 Name, age, sex and optional date of birth are editable with manual/document provenance labels. Detected suggestions retain their PDF/page and quote. Use value adds a suggestion to the draft; Save profile is required before it becomes authoritative. PATCH sends only changed fields. Ordinary document refreshes preserve unsaved drafts, and detected names never silently replace entered names.

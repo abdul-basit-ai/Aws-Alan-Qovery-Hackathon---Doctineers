@@ -62,7 +62,11 @@ class Store:
                 "CREATE TABLE IF NOT EXISTS answers ("
                 "patient_key TEXT NOT NULL, question_id TEXT NOT NULL, answer TEXT NOT NULL, "
                 "answered_at TEXT NOT NULL, PRIMARY KEY(patient_key, question_id));"
+                "CREATE TABLE IF NOT EXISTS pending_pdf_removals (id TEXT PRIMARY KEY);"
             )
+            pending = connection.execute("SELECT 1 FROM pending_pdf_removals LIMIT 1").fetchone()
+        if pending:
+            self._remove_deleted_files()
 
     def assessment_inputs(self):
         with self.lock, self.connection() as connection:
@@ -170,6 +174,23 @@ class Store:
             path = self.file_path(document_id)
             path.unlink(missing_ok=True)
             connection.execute("DELETE FROM documents WHERE id=?", (document_id,))
+
+    def delete_documents(self) -> int:
+        with self.lock, self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute("INSERT INTO pending_pdf_removals SELECT id FROM documents")
+            deleted = connection.execute("DELETE FROM documents").rowcount
+            connection.execute("DELETE FROM answers")
+            connection.execute("UPDATE extraction_state SET generation=generation+1 WHERE id=1")
+        self._remove_deleted_files()
+        return deleted
+
+    def _remove_deleted_files(self) -> None:
+        with self.lock, self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            for row in connection.execute("SELECT id FROM pending_pdf_removals"):
+                self.file_path(row["id"]).unlink(missing_ok=True)
+            connection.execute("DELETE FROM pending_pdf_removals")
 
     def result(self, document_id: str, kind: str):
         with self.lock, self.connection() as connection:

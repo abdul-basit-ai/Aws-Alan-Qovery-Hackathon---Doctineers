@@ -217,6 +217,86 @@ class AccountTests(unittest.TestCase):
                         if item["id"] == "parental_hip_fracture")
         self.assertIsNone(question["answer"])
 
+    def test_bulk_delete_removes_only_account_documents_answers_and_original_bytes(self):
+        owner = self.signup().json()
+        headers = {"X-CSRF-Token": owner["csrf_token"]}
+        outsider = self.enterContext(TestClient(self.app))
+        other = self.signup(outsider, username="unrelated.user").json()
+        self.assertEqual(self.client.patch(PROFILE, headers=headers, json={"age": 45}).status_code, 200)
+        content = lab_pdf([("ASAT", "44", "UI/L")], "01/03/2025")
+        paths = [self.upload(self.client, owner["csrf_token"], content) for _ in range(2)]
+        unaffected = self.upload(outsider, other["csrf_token"], content)
+        self.assertEqual(self.client.post(paths[0] + "/extract", headers=headers).status_code, 200)
+        dashboard = self.client.get("/api/v1/patient/dashboard").json()
+        question = next(item for item in dashboard["questions"] if item["id"] == "parental_hip_fracture")
+        answer_path = f"/api/v1/patient/assessment/patients/{question['patient_key']}/answers/{question['id']}"
+        self.assertEqual(self.client.put(answer_path, headers=headers, json={"answer": "yes"}).status_code, 200)
+        workspace = self.app.state.accounts.workspace(owner["user"]["id"])
+        self.assertEqual(len(list(workspace.uploads.glob("*.pdf"))), 2)
+        self.assertEqual(self.client.delete(DOCUMENTS).status_code, 403)
+        with TestClient(self.app) as anonymous:
+            self.assertEqual(anonymous.delete(DOCUMENTS).status_code, 401)
+
+        answer_ready = threading.Event()
+        extraction_ready = threading.Event()
+        resume = threading.Event()
+        save_answer = Store.save_answer
+        save_extraction = Store.save_extraction
+
+        def paused_answer(store, *args, **kwargs):
+            answer_ready.set()
+            if not resume.wait(timeout=10):
+                raise TimeoutError("Test answer did not resume.")
+            return save_answer(store, *args, **kwargs)
+
+        def paused_extraction(store, *args, **kwargs):
+            extraction_ready.set()
+            if not resume.wait(timeout=10):
+                raise TimeoutError("Test extraction did not resume.")
+            return save_extraction(store, *args, **kwargs)
+
+        with ThreadPoolExecutor(max_workers=2) as executor, patch.object(Store, "save_answer", paused_answer), \
+                patch.object(Store, "save_extraction", paused_extraction):
+            answer = executor.submit(self.client.put, answer_path, headers=headers, json={"answer": "no"})
+            extraction = executor.submit(self.client.post, paths[1] + "/extract", headers=headers)
+            try:
+                self.assertTrue(answer_ready.wait(timeout=10))
+                self.assertTrue(extraction_ready.wait(timeout=10))
+                deleted = self.client.delete(DOCUMENTS, headers=headers)
+                self.assertEqual(deleted.status_code, 200, deleted.text)
+                self.assertEqual(deleted.json(), {"documents_deleted": 2})
+            finally:
+                resume.set()
+            self.assertEqual(answer.result(timeout=10).status_code, 409)
+            self.assertEqual(extraction.result(timeout=10).status_code, 404)
+
+        self.assertEqual(self.client.get(DOCUMENTS).json(), {"documents": []})
+        self.assertEqual(self.client.get("/api/v1/patient/dashboard").json()["recommendations"], [])
+        self.assertEqual(self.client.get(PROFILE).json()["age"], 45)
+        self.assertEqual(self.client.get(SESSION).status_code, 200)
+        self.assertEqual(workspace.answers(), {})
+        self.assertEqual(list(workspace.uploads.glob("*.pdf")), [])
+        with workspace.connection() as connection:
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM results").fetchone()[0], 0)
+        self.assertEqual(self.client.get(paths[0] + "/file").status_code, 404)
+        self.assertEqual(outsider.get(unaffected + "/file").content, content)
+        self.assertEqual(self.client.delete(DOCUMENTS, headers=headers).json(), {"documents_deleted": 0})
+
+    def test_bulk_delete_reconciles_interrupted_physical_cleanup(self):
+        owner = self.signup().json()
+        headers = {"X-CSRF-Token": owner["csrf_token"]}
+        path = self.upload(self.client, owner["csrf_token"], b"%PDF-1.7\nSynthetic fixture")
+        workspace = self.app.state.accounts.workspace(owner["user"]["id"])
+        original = workspace.file_path(path.rsplit("/", 1)[1])
+        with patch.object(Store, "_remove_deleted_files", side_effect=OSError("private simulated file failure")):
+            failed = self.client.delete(DOCUMENTS, headers=headers)
+        self.assertEqual(failed.status_code, 503)
+        self.assertNotIn("private", failed.text)
+        self.assertEqual(workspace.list(), [])
+        self.assertTrue(original.is_file())
+        self.assertEqual(self.client.get(DOCUMENTS).json(), {"documents": []})
+        self.assertFalse(original.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

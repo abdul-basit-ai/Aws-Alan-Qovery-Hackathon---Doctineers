@@ -6,6 +6,10 @@ Build the patient account experience around the reusable extraction pipeline and
 
 ## Current instructions
 
+- During deployment user requested one-button removal of all account PDFs. Add confirmed Delete all documents in Documents/Profile, remove original PDFs plus derived results and answers, preserve account/manual profile, and include it in this deployment. Never invoke it against the user account during development.
+
+- User explicitly requested deployment on Qovery. Execute the previously prepared team-Doctineers/Firstbuild/mo-api plan, using the existing AWS Paris cluster and current main. This supersedes the earlier preparation-only boundary. No unrelated service or branch changes.
+
 - Latest positioning: present Mo throughout the UI as a Proactive Prevention Care Agent. Emphasize prevention opportunities, evidence and care-team next steps without implying unimplemented monitoring or clinical approval.
 
 - Latest request: substantially improve Mo visually using Alan formatting as inspiration. Preserve all account, PDF and recommendation workflows; use original Mo assets and keep clinical content unchanged.
@@ -32,6 +36,8 @@ Build the patient account experience around the reusable extraction pipeline and
 - Teammate (Juliette) requested the pitch's cross-document prevention logic: patient-level grouping, a DXA rule and a FIB-4 rule, Mo questions for missing patient-answerable criteria, and recomputation after every document or answer. This supersedes "do not invent clinical outputs" for these two rules only; outputs remain decision support pending physician review.
 
 ## Owners
+
+- Deployment: root owns Qovery configuration/secrets/deploy, docs/worklog/Git and final verification. pdf_ingestion owns read-only runtime readiness review and ignored public patient smoke verifier only; no overlapping infrastructure writes.
 
 - Prevention positioning copy: root owns web/index.html, web/app.js, docs/ui.md, the existing test assertion update in tests/test_ui.py and worklog; no parallel lane is needed for this bounded wording update.
 
@@ -199,3 +205,8 @@ Build the patient account experience around the reusable extraction pipeline and
 - Updating static and dynamic UI copy across sign-in/signup, page title, header, prevention dashboard, document intake, profile and empty/success states to match the pitch. Clinical rules, recommendation content, data and layouts are unchanged.
 
 - Prevention positioning copy is complete: title/header identify Mo as Proactive Prevention Care Agent; entry headline is Prevention starts with the full picture; dashboard priorities, intake and state messages explain prevention opportunities and evidence. All11 browser cases pass after updating one existing extraction-copy assertion and rerunning that case. Desktop768/1440 and mobile320 auth/dashboard checks passed; root visually inspected the new sign-in screen. No clinical rules, data or API behavior changed.
+
+- Qovery-deploy skill loaded. Native Windows usage tracking is unsupported per skill; no tracking state created. Current deployment authorization follows the existing detailed plan in deployment and hackathon docs. Authenticated host CLI confirms existing Firstbuild is PRODUCTION and empty; Hackathon Cluster1 is DEPLOYED in eu-west-3. Dockerfile, single-worker process, persistent-data design and no-secret build context inspected.
+
+- Created mo-api application39f3061b-32fe-4a55-a519-c3d1e68a4dc6 in Firstbuild with Docker/main,500mCPU/512MiB,1replica,10GiB FAST_SSD at/data, HTTP8000 publicHTTPS and readiness/liveness probes. Catalog and default organization preset checked. Configured Recreate rollout and120s proxy timeout. Environment HACKATHON_AI_BASE_URL/HACKATHON_AI_KEY feed service GATEWAY aliases; independent worker token stored as service secret. Values were never printed. Auto-deploy is disabled while initial configuration is finalized.
+- Delete-all backend/UI lanes completed.13browser tests and11targeted account/reset tests pass using isolated stores/intercepted fixtures. Bulk deletion retains account/manualprofile, removes actualPDFfiles, clearsanswers/results, protects stale writes and retries interrupted physical deletion. Root is running ingestion/journey compatibility before source publication and cloud build.

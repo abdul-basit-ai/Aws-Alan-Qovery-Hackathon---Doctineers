@@ -72,7 +72,7 @@ function switchTab(tab) {
 }
 function controls() {
   const locked=busy();
-  for(const id of ["reset-button","delete-button","extract-button","file-input","refresh-button"]) $(id).disabled=locked || (id==="reset-button"&&!state.documents.length) || (["delete-button","extract-button"].includes(id)&&!state.selected);
+  for(const id of ["reset-button","delete-all-button","profile-delete-all-button","delete-button","extract-button","file-input","refresh-button"]) $(id).disabled=locked || (["reset-button","delete-all-button","profile-delete-all-button"].includes(id)&&!state.documents.length) || (["delete-button","extract-button"].includes(id)&&!state.selected);
   $("drop-zone").setAttribute("aria-disabled",locked);
   $("save-profile").disabled=locked||!state.dirty;
   for(const field of fields)$("profile-"+field).disabled=state.mutation;
@@ -234,9 +234,48 @@ async function uploadFiles(files) {
 }
 async function extractSelected(){if(busy()||!state.selected)return;const id=state.selected.id,epoch=state.epoch,selection=state.selection;state.extracting=id;controls();$("extraction-status").textContent="Extracting this PDF…";try{const data=await api(patientPath("/documents/"+encodeURIComponent(id)+"/extract"),{method:"POST"});if(epoch!==state.epoch)return;if(selection===state.selection){state.extraction=data;renderExtraction();}await refreshWorkspace();notice((data.warnings||[]).length?"Extraction complete. Review the source warnings.":"Extraction complete. Mo has updated your prevention insights.");}catch(error){if(epoch===state.epoch){notice(errorText(error)+" The original is preserved; use Extract PDF to retry.","error");if(selection===state.selection)renderExtraction();}}finally{if(epoch===state.epoch){state.extracting=null;controls();}}}
 async function exportSelected(){if(busy()||!state.selected)return;const doc=state.selected,epoch=state.epoch;try{const blob=await api(patientPath("/documents/"+encodeURIComponent(doc.id)+"/artifact"),{blob:true});if(epoch!==state.epoch)return;const url=URL.createObjectURL(blob),anchor=node("a");anchor.href=url;anchor.download=doc.filename.replace(/\.pdf$/i,"").replace(/[^a-zA-Z0-9_.-]/g,"_")+".json";document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(error){if(epoch===state.epoch)notice(error.status===404?"A full JSON artifact is not available. Re-extract this PDF, then export again.":errorText(error),"error");}}
-function confirmAction(kind){if(busy())return;const selected=state.selected;if(kind==="delete"&&!selected)return;state.dialog={kind,id:selected?.id,epoch:state.epoch,opener:document.activeElement};$("confirm-title").textContent=kind==="reset"?"Clear extracted data?":"Delete this document?";$("confirm-description").textContent=kind==="reset"?"Remove all extracted text, observations, full JSON artifacts, matching results and saved prevention answers from your account.":"Remove this original PDF and its extracted information from your account.";$("confirm-detail").textContent=kind==="reset"?"Your uploaded PDFs remain available for re-extraction. Previously exported files are unaffected.":selected.filename;$("confirm-error").hidden=true;$("confirm-action").textContent=kind==="reset"?"Clear extracted data":"Delete document";$("confirm-dialog").showModal();$("cancel-confirm").focus();}
+function confirmAction(kind) {
+  if(busy())return;
+  const selected=state.selected;
+  if(kind==="delete"&&!selected)return;
+  if(kind==="deleteall"&&!state.documents.length)return;
+  const copy={
+    reset:{title:"Clear extracted data?",description:"Remove all extracted text, observations, full JSON artifacts, matching results and saved prevention answers from your account.",detail:"Your uploaded PDFs remain available for re-extraction. Previously exported files are unaffected.",action:"Clear extracted data"},
+    delete:{title:"Delete this document?",description:"Remove this original PDF and its extracted information from your account.",detail:selected?.filename,action:"Delete document"},
+    deleteall:{title:"Delete all documents?",description:"Permanently delete every original PDF, all extracted information, matching results and saved prevention answers from your account.",detail:state.documents.length+" documents will be deleted. Your account and saved personal details remain. This cannot be undone; previously exported files are unaffected.",action:"Delete all documents"}
+  }[kind];
+  state.dialog={kind,id:selected?.id,epoch:state.epoch,opener:document.activeElement};
+  $("confirm-title").textContent=copy.title;$("confirm-description").textContent=copy.description;$("confirm-detail").textContent=copy.detail;
+  $("confirm-error").hidden=true;$("confirm-action").textContent=copy.action;$("confirm-dialog").showModal();$("cancel-confirm").focus();
+}
 function closeDialog(){const opener=state.dialog?.opener;$("confirm-dialog").close();state.dialog=null;opener?.focus();}
-async function executeConfirmation(){const action=state.dialog;if(!action||busy())return;state.mutation=true;controls();$("confirm-action").disabled=true;$("cancel-confirm").disabled=true;$("confirm-error").hidden=true;try{await api(patientPath(action.kind==="reset"?"/extractions":"/documents/"+encodeURIComponent(action.id)),{method:"DELETE"});if(action.epoch!==state.epoch)return;state.refresh++;state.selection++;state.extraction=null;state.dashboard=null;state.dirty=false;state.profile=null;$("profile-suggestions").replaceChildren();renderDashboard();if(action.kind==="delete"&&state.selected?.id===action.id){state.selected=null;$("pdf-viewer").src="about:blank";$("viewer-content").hidden=true;$("viewer-empty").hidden=false;}else if(state.selected)renderExtraction();closeDialog();await refreshWorkspace();notice(action.kind==="reset"?"Extracted data and saved prevention answers cleared. Your original PDFs are still available.":"Document deleted.");}catch(error){if(action.epoch===state.epoch){$("confirm-error").textContent=errorText(error)+" Please retry.";$("confirm-error").hidden=false;}}finally{if(action.epoch===state.epoch){state.mutation=false;$("confirm-action").disabled=false;$("cancel-confirm").disabled=false;controls();}}}
+async function executeConfirmation() {
+  const action=state.dialog;if(!action||busy())return;
+  state.mutation=true;controls();$("confirm-action").disabled=true;$("cancel-confirm").disabled=true;$("confirm-error").hidden=true;
+  try {
+    const path=action.kind==="reset"?"/extractions":action.kind==="deleteall"?"/documents":"/documents/"+encodeURIComponent(action.id);
+    await api(patientPath(path),{method:"DELETE"});
+    if(action.epoch!==state.epoch)return;
+    state.refresh++;state.selection++;state.extraction=null;state.dashboard=null;
+    if(action.kind!=="deleteall")state.dirty=false;
+    state.profile=null;$("profile-suggestions").replaceChildren();$("profile-warnings").replaceChildren();
+    if(action.kind==="deleteall") {
+      state.documents=[];state.queue=[];renderQueue();renderLibrary();$("document-search").value="";
+      $("extraction-content").replaceChildren();$("document-title").textContent="";$("document-meta").textContent="";
+      $("download-pdf").removeAttribute("href");$("open-pdf").removeAttribute("href");
+    }
+    renderDashboard();
+    if(action.kind==="deleteall"||(action.kind==="delete"&&state.selected?.id===action.id)) {
+      state.selected=null;$("pdf-viewer").src="about:blank";$("viewer-content").hidden=true;$("viewer-empty").hidden=false;
+    } else if(state.selected)renderExtraction();
+    closeDialog();await refreshWorkspace();
+    notice(action.kind==="deleteall"?"All documents and their extracted information have been deleted. Your account and personal details are kept.":action.kind==="reset"?"Extracted data and saved prevention answers cleared. Your original PDFs are still available.":"Document deleted.");
+  } catch(error) {
+    if(action.epoch===state.epoch){$("confirm-error").textContent=errorText(error)+" Please retry.";$("confirm-error").hidden=false;}
+  } finally {
+    if(action.epoch===state.epoch){state.mutation=false;$("confirm-action").disabled=false;$("cancel-confirm").disabled=false;controls();}
+  }
+}
 
 document.querySelectorAll("[data-auth-mode]").forEach(item=>item.addEventListener("click",()=>setAuthMode(item.dataset.authMode)));
 document.querySelectorAll("[data-tab]").forEach(item=>item.addEventListener("click",()=>switchTab(item.dataset.tab)));
@@ -251,5 +290,6 @@ $("drop-zone").addEventListener("dragover",event=>{event.preventDefault();if(!bu
 $("cancel-queue").addEventListener("click",()=>{state.cancelQueue=true;controls();});$("extract-button").addEventListener("click",extractSelected);$("export-button").addEventListener("click",exportSelected);
 $("profile-form").addEventListener("submit",saveProfile);for(const field of fields)$("profile-"+field).addEventListener("input",profileChanged);
 $("delete-button").addEventListener("click",()=>confirmAction("delete"));$("reset-button").addEventListener("click",()=>confirmAction("reset"));$("cancel-confirm").addEventListener("click",closeDialog);$("confirm-action").addEventListener("click",executeConfirmation);$("confirm-dialog").addEventListener("cancel",event=>{event.preventDefault();if(!state.mutation)closeDialog();});
+$("delete-all-button").addEventListener("click",()=>confirmAction("deleteall"));$("profile-delete-all-button").addEventListener("click",()=>confirmAction("deleteall"));
 const initialEpoch=state.epoch;
 api("/auth/session").then(session=>{if(initialEpoch===state.epoch)return activate(session);}).catch(error=>{if(initialEpoch===state.epoch&&error.status!==401){$("auth-error").textContent=errorText(error)+" Sign in to retry.";$("auth-error").hidden=false;}});

@@ -112,6 +112,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .page-heading .eyebrow { margin-bottom: 12px; }
 .page-heading p.muted { font-size: 16px; max-width: 580px; margin: 0; }
 .page-heading .button { flex: none; }
+.document-management-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px 16px; }
+.document-management-actions .danger-text, .data-management-panel .danger-text { color: var(--danger); }
+.profile-aside > .data-management-panel { background: #fff8f4; border-color: #ead9d0; }
 .dashboard-hero { display: grid; grid-template-columns: minmax(0, 1fr) 270px; align-items: center; gap: 26px; min-height: 260px; padding: 32px 38px; margin-bottom: 28px; background: var(--lilac); border-radius: 26px; overflow: hidden; }
 .dashboard-hero .page-heading { display: block; margin: 0; }
 .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 24px; }
@@ -365,6 +368,9 @@ dialog > .muted { font-size: 15px; line-height: 1.8; }
   .browse-label { display: none; }
   .upload-symbol { width: 46px; height: 46px; border-radius: 15px; }
   .page-heading > #reset-button { max-width: 125px; text-align: right; font-size: 13px; line-height: 1.6; }
+  #view-documents > .page-heading { flex-direction: column; }
+  .document-management-actions { justify-content: flex-start; gap: 8px 16px; }
+  .document-management-actions .button { font-size: 13px; padding: 10px 16px; }
   .viewer-panel { padding: 0; }
   .viewer-heading { padding: 23px; }
   #pdf-viewer { height: 480px; }

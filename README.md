@@ -13,7 +13,7 @@ Team repository: [Aws-Alan-Qovery-Hackathon---Doctineers](https://github.com/abd
 - An agent workspace that displays actual API state and calls Claude through the hackathon gateway or directly through Amazon Bedrock.
 - Docker, persistent local storage, health endpoints and AWS/Qovery deployment instructions.
 
-Clinical eligibility rules, guideline retrieval and clinician approval remain team integration work. Uploaded PDFs can be extracted locally from the workspace or API. Scanned pages are explicitly flagged for OCR or review; this parser does not perform OCR. Model configuration alone does not establish working provider access.
+Clinical eligibility rules, guideline retrieval and clinician approval remain team integration work. The workspace extracts each newly uploaded PDF automatically when the local parser is available, with explicit progress, review notes and retry controls. The parser reads the uploaded bytes at runtime; it never reads the sample manifest or precomputed exports. Scanned pages are explicitly flagged for OCR or review; this parser does not perform OCR. Model configuration alone does not establish working provider access.
 
 ## Run locally
 
@@ -43,9 +43,11 @@ The [integration contract](docs/integration-contract.md) is the shared interface
 
 All `/api/v1` endpoints use the configured bearer token. Worker credentials belong on the worker/server side. This prototype has a shared workspace token, not individual patient accounts or clinician permissions.
 
-## Extract the demo corpus
+## Sample validation and teammate data
 
-The supplied PDFs stay under ignored local storage. Run this from the repository root to register and extract them without modifying the originals:
+The provided PDFs are regression inputs for the reusable upload pipeline. Tests upload renamed copies into temporary empty stores and verify newly generated extraction results. Tests do not modify the active workspace or depend on preloaded answers. The existing local extracted documents and exports are retained for the teammate building guideline matching; see the [teammate handoff](docs/teammate-extraction-handoff.md).
+
+Optional batch ingestion is also available. The supplied PDFs stay under ignored local storage. Run this from the repository root to register and extract them without modifying the originals:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/ingest_documents.py --input data/documents/claire_45yo_20_pdfs/pdfs --output output/extraction --data-dir data

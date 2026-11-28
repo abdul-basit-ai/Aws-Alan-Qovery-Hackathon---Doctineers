@@ -75,6 +75,8 @@ class WorkspaceBrowserTests(unittest.TestCase):
         self.fail_extraction = False
         self.delay_extraction = False
         self.pending_extraction_route = None
+        self.extraction_payload = copy.deepcopy(SYNTHETIC_EXTRACTION)
+        self.api_events = []
         self.context = self.browser.new_context(viewport={"width": 1440, "height": 1000}, service_workers="block", reduced_motion="reduce")
         self.context.route("**/api/v1**", self.handle_api)
         self.page = self.context.new_page()
@@ -90,6 +92,7 @@ class WorkspaceBrowserTests(unittest.TestCase):
         request = route.request
         path = urlsplit(request.url).path.removeprefix("/api/v1")
         method = request.method
+        self.api_events.append((method, path))
 
         def respond(payload, status=200):
             route.fulfill(status=status, content_type="application/json", body=json.dumps(payload))
@@ -143,7 +146,7 @@ class WorkspaceBrowserTests(unittest.TestCase):
                     if self.delay_extraction:
                         self.pending_extraction_route = route
                     else:
-                        respond(SYNTHETIC_EXTRACTION)
+                        respond(self.extraction_payload)
             elif method == "GET" and parts[-1] == "artifact":
                 if document_id in self.extracted_documents:
                     respond({"schema_version": "1.0", "source": {"filename": document["filename"]}, "pages": SYNTHETIC_EXTRACTION["pages"]})
@@ -151,7 +154,7 @@ class WorkspaceBrowserTests(unittest.TestCase):
                     respond({"detail": "No full artifact yet."}, 404)
             elif method == "GET" and parts[-1] == "extraction":
                 available = document_id in self.extracted_documents
-                respond(SYNTHETIC_EXTRACTION if available else {"detail": "No extraction yet."}, 200 if available else 404)
+                respond(self.extraction_payload if available else {"detail": "No extraction yet."}, 200 if available else 404)
             elif method == "GET" and parts[-1] == "matching":
                 respond(SYNTHETIC_MATCHING if document_id == "synthetic-labs" else {"detail": "No matching yet."}, 200 if document_id == "synthetic-labs" else 404)
             elif method == "GET" and parts[-1] == "file":
@@ -393,6 +396,133 @@ class WorkspaceBrowserTests(unittest.TestCase):
         expect(self.page.locator("#chat-context")).to_have_text("SYNTHETIC-Lab-report.pdf")
         expect(self.page.locator("#tab-overview")).to_have_attribute("aria-selected", "true")
         expect(self.page.locator("#chat-input")).to_be_enabled()
+
+    def test_fresh_upload_automatically_extracts_without_model_call(self):
+        self.documents = []
+        self.extraction_available = True
+        self.extraction_payload["warnings"] = []
+        self.open_workspace()
+        self.page.locator("#file-input").set_input_files({"name": "SYNTHETIC-runtime.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 new runtime upload"})
+        expect(self.page.locator('#upload-queue [data-state="success"]')).to_contain_text("Extracted")
+        expect(self.page.locator("#document-title")).to_have_text("SYNTHETIC-runtime.pdf")
+        expect(self.page.locator("#panel-extraction")).to_contain_text("Synthetic measurement")
+        expect(self.page.locator("#chat-context-label")).to_have_text("DOCUMENT CONTEXT")
+        self.assertEqual(self.upload_requests, ["SYNTHETIC-runtime.pdf"])
+        self.assertEqual(self.extraction_requests, ["synthetic-upload-1"])
+        posts = [event for event in self.api_events if event[0] == "POST"]
+        self.assertEqual(posts, [("POST", "/documents"), ("POST", "/documents/synthetic-upload-1/extract")])
+        self.assertEqual(self.chat_requests, [])
+
+    def test_auto_extraction_failure_keeps_original_and_manual_retry(self):
+        self.documents = []
+        self.extraction_available = True
+        self.fail_extraction = True
+        self.open_workspace()
+        self.page.locator("#file-input").set_input_files({"name": "SYNTHETIC-needs-retry.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 retry fixture"})
+        expect(self.page.locator('#upload-queue [data-state="extraction-error"]')).to_contain_text("Uploaded · extraction failed")
+        expect(self.page.locator("#document-list button")).to_have_count(1)
+        expect(self.page.locator('[data-action="extract-pdf"]:visible')).to_be_enabled()
+        self.assertEqual(self.deleted, [])
+        self.assertEqual(self.documents[0]["status"], "awaiting_extraction")
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.locator('[data-panel-switch="documents"]:visible').first.click()
+        self.assert_no_horizontal_overflow()
+        self.page.screenshot(path=str(self.output_dir / "auto-extraction-failure-mobile-390.png"), full_page=True)
+        self.page.locator('[data-panel-switch="workspace"]:visible').first.click()
+        self.fail_extraction = False
+        self.extraction_payload["warnings"] = []
+        self.page.locator('[data-action="extract-pdf"]:visible').click()
+        expect(self.page.locator('#upload-queue [data-state="success"]')).to_contain_text("Extracted")
+        expect(self.page.locator("#panel-extraction")).to_contain_text("Synthetic measurement")
+        self.assertEqual(self.upload_requests, ["SYNTHETIC-needs-retry.pdf"])
+        self.assertEqual(self.extraction_requests, ["synthetic-upload-1", "synthetic-upload-1"])
+
+    def test_auto_extraction_flags_empty_scanned_page_for_review(self):
+        self.documents = []
+        self.extraction_available = True
+        self.extraction_payload.update(pages=[{"page": 1, "text": ""}], observations=[], warnings=["OCR required: this scanned page has no selectable text."])
+        self.open_workspace()
+        self.page.locator("#file-input").set_input_files({"name": "SYNTHETIC-scan.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 scan fixture"})
+        expect(self.page.locator('#upload-queue [data-state="review"]')).to_contain_text("review needed")
+        expect(self.page.locator('#upload-queue [data-state="success"]')).to_have_count(0)
+        expect(self.page.locator("#panel-extraction")).to_contain_text("OCR required")
+        expect(self.page.locator("#upload-summary")).to_contain_text("1 need review")
+        self.assertEqual(self.chat_requests, [])
+
+    def test_cancel_pending_keeps_current_upload_and_extraction(self):
+        self.documents = []
+        self.extraction_available = True
+        self.extraction_payload["warnings"] = []
+        self.delay_extraction = True
+        self.open_workspace()
+        self.page.locator("#file-input").set_input_files([
+            {"name": "SYNTHETIC-current.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 current fixture"},
+            {"name": "SYNTHETIC-pending.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 pending fixture"},
+        ])
+        expect(self.page.locator('#upload-queue [data-state="extracting"]')).to_have_count(1)
+        self.page.locator("#cancel-queue-button").click()
+        expect(self.page.locator('#upload-queue [data-state="cancelled"]')).to_have_count(1)
+        self.pending_extraction_route.fulfill(status=200, content_type="application/json", body=json.dumps(self.extraction_payload))
+        expect(self.page.locator('#upload-queue [data-state="success"]')).to_have_count(1)
+        self.assertEqual(self.upload_requests, ["SYNTHETIC-current.pdf"])
+        self.assertEqual(self.extraction_requests, ["synthetic-upload-1"])
+
+    def test_auto_extraction_preserves_unrelated_chat_and_selection(self):
+        self.extraction_available = True
+        self.delay_extraction = True
+        self.open_workspace()
+        self.page.locator("#chat-input").fill("Existing context question")
+        self.page.locator("#send-button").click()
+        expect(self.page.locator("#chat-messages")).to_contain_text("SYNTHETIC assistant response")
+        self.page.locator("#file-input").set_input_files({"name": "SYNTHETIC-background.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 background fixture"})
+        expect(self.page.locator('#upload-queue [data-state="extracting"]')).to_have_count(1)
+        expect(self.page.locator("#chat-messages")).to_contain_text("SYNTHETIC assistant response")
+        expect(self.page.locator('[data-action="extract-pdf"]:visible')).to_be_disabled()
+        self.pending_extraction_route.fulfill(status=200, content_type="application/json", body=json.dumps(self.extraction_payload))
+        expect(self.page.locator('#upload-queue [data-state="review"]')).to_have_count(1)
+        expect(self.page.locator("#file-input")).to_be_enabled()
+        expect(self.page.locator("#document-title")).to_have_text("SYNTHETIC-Lab-report.pdf")
+        expect(self.page.locator("#chat-context")).to_have_text("SYNTHETIC-Lab-report.pdf")
+        expect(self.page.locator("#chat-messages")).to_contain_text("SYNTHETIC assistant response")
+        self.assertEqual(len(self.chat_requests), 1)
+
+    def test_disconnect_during_auto_extraction_discards_late_results(self):
+        self.documents = []
+        self.extraction_available = True
+        self.delay_extraction = True
+        self.open_workspace()
+        self.page.locator("#file-input").set_input_files([
+            {"name": "SYNTHETIC-before-disconnect.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 current fixture"},
+            {"name": "SYNTHETIC-not-started.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 pending fixture"},
+        ])
+        expect(self.page.locator('#upload-queue [data-state="extracting"]')).to_have_count(1)
+        self.page.locator("#connection-button").click()
+        self.page.locator("#disconnect-button").click()
+        self.pending_extraction_route.fulfill(status=200, content_type="application/json", body=json.dumps(self.extraction_payload))
+        expect(self.page.locator("#upload-queue")).to_be_empty()
+        expect(self.page.locator("#document-list button")).to_have_count(0)
+        expect(self.page.locator("#document-title")).to_have_text("")
+        expect(self.page.locator("#file-input")).to_be_disabled()
+        self.assertEqual(self.upload_requests, ["SYNTHETIC-before-disconnect.pdf"])
+        self.assertEqual(self.extraction_requests, ["synthetic-upload-1"])
+
+    def test_auto_extraction_preserves_general_question_in_empty_workspace(self):
+        self.documents = []
+        self.extraction_available = True
+        self.delay_extraction = True
+        self.open_workspace()
+        self.page.locator("#file-input").set_input_files({"name": "SYNTHETIC-general-context.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 general context fixture"})
+        expect(self.page.locator('#upload-queue [data-state="extracting"]')).to_have_count(1)
+        self.page.locator("#chat-input").fill("General question during the upload")
+        self.page.locator("#send-button").click()
+        expect(self.page.locator("#chat-messages")).to_contain_text("SYNTHETIC assistant response")
+        self.pending_extraction_route.fulfill(status=200, content_type="application/json", body=json.dumps(self.extraction_payload))
+        expect(self.page.locator('#upload-queue [data-state="review"]')).to_have_count(1)
+        expect(self.page.locator("#file-input")).to_be_enabled()
+        expect(self.page.locator("#welcome-panel")).to_be_visible()
+        expect(self.page.locator("#chat-context-label")).to_have_text("GENERAL MODE")
+        expect(self.page.locator("#chat-messages")).to_contain_text("SYNTHETIC assistant response")
+        self.assertEqual(self.chat_requests[0]["document_id"], None)
 
 
 if __name__ == "__main__":

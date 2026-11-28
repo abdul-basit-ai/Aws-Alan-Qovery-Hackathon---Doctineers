@@ -36,6 +36,8 @@ The corpus tests use pypdf to read the original PDF text operators independently
 
 ## Use by the matching team
 
+Two additional runtime-upload tests in `tests/test_upload_pipeline.py` start with empty temporary stores. All 20 supplied PDFs are uploaded under random filenames, with no pre-existing artifacts, and extracted through the authenticated API. They verify source bytes, text, source cells, ETags and 45 observations across 20 independently registered documents. A generated PDF with a new random marker and measurement also returns its uploaded values. These tests leave the current workspace and teammate exports unchanged.
+
 Consume the rich artifact for section narratives, printed observation flags and reference intervals, geometry, identity and date roles. The compact API projection provides page text, observation values and quotes. Medication schedules, family history, negations and earlier results can occur in prose, so a missing observation does not establish clinical absence. Keep the document identifier, page and quote when combining records across time. The extraction records the FIB-4 printed in report 20 and performs no score calculation or clinical eligibility assessment.
 
 The results measure text preservation on these 20 selectable-text pages. Whitespace and reading order can differ from PDF content-stream order. The raw text, layout text and original PDF allow inspection. Arbitrary forms, complex multi-column layouts, handwriting and images need separate validation. This extractor flags pages needing OCR or review and performs no OCR.

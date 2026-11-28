@@ -2,7 +2,7 @@
 
 ## Goal
 
-Prepare the Mo preventive-intelligence API, improved agent UI, complete demo PDF ingestion/extraction and AWS/Qovery deployment foundation so the team can connect guideline matching later.
+Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI and AWS/Qovery deployment foundation, retaining validated demo outputs for the team's guideline-matching integration.
 
 ## Current instructions
 
@@ -17,6 +17,8 @@ Prepare the Mo preventive-intelligence API, improved agent UI, complete demo PDF
 - Track the three Qovery challenge requirements through delivery, with evidence links submitted before 18:00 Paris. Exclude Thryve at the user's explicit request. Use the installed Qovery skills for deployment and preview work.
 - User explicitly requested a substantial UI/UX improvement using parallel agents. Prioritize the existing document workspace and agent interaction; preserve API contracts, honest extraction status, clinical-review boundaries and credentials isolation.
 - User added a parallel ingestion/parser/extraction objective for the supplied demo PDFs under data/documents and explicitly requested different agents with suitable models, no interference with active UI lanes, then integration. Preserve the UI objective and original PDFs.
+- User clarified that the PDFs are examples for building a reusable pipeline that extracts future uploads, not a substitute for runtime extraction. Connect automatic extraction after UI upload and prove fresh-store processing without saved answers.
+- User then explicitly requested retaining all existing extracted data for a teammate. Preserve the current loaded documents and exports; do not switch or clear the active workspace. The proposed empty-demo setup is cancelled before any storage configuration change.
 
 ## Owners
 
@@ -27,6 +29,7 @@ Prepare the Mo preventive-intelligence API, improved agent UI, complete demo PDF
 - UI redesign ownership: ui owns web/index.html and web/styles.css; api owns web/app.js and docs/ui.md; infrastructure owns tests/test_ui.py and requirements-ui.txt for independent browser verification. Root assembles, owns worklog and shared decisions, handles tooling and integration.
 - Parser: pdf_parser (GPT-6.2 Astra, high) completed app/extraction.py and app/extraction_support/. Ingestion: pdf_ingestion (GPT-6.2 Sol, high) owns app/ingestion.py, app/main.py, app/storage.py, scripts/ingest_documents.py and tests/test_ingestion.py.
 - Independent extraction verification: pdf_validation (GPT-6.2 Astra, high) owns tests/test_extraction.py and docs/extraction-validation.md. Root owns dependencies and extraction contract. The completed UI lanes have handed off; api is connecting extraction/export actions in web/app.js and docs/ui.md only.
+- Runtime upload follow-up: api owns web/app.js, docs/ui.md and tests/test_ui.py; pdf_validation owns tests/test_upload_pipeline.py for isolated fresh-store validation. Root assembles, owns README, integration/extraction docs, teammate handoff and this worklog. Both peers were notified directly to preserve the active data store.
 
 ## Unfinished work
 
@@ -43,6 +46,8 @@ Prepare the Mo preventive-intelligence API, improved agent UI, complete demo PDF
 - [x] Independently validate every supplied PDF and important cross-document facts, preserve all originals, and export a reusable corpus with coverage report.
 - [x] Complete substantial UI visual redesign and workflow/accessibility improvements.
 - [x] Validate redesigned desktop/mobile experience and critical interactions in a browser, resolve findings, and publish the integrated update.
+- [x] Automatically extract future UI uploads with truthful progress/review/failure states and retry support.
+- [x] Verify runtime extraction from freshly uploaded sample bytes and a novel PDF in isolated stores; preserve and package the existing teammate artifacts.
 - [x] Verify live gateway inference through the local app using approved network execution. Direct AWS region/credentials and boto3 are only needed if switching to the optional direct Bedrock provider.
 - [x] Select and inspect the Git remote; repository is empty and the connected GitHub account has write access.
 - [x] Publish the checked application source to the selected repository.
@@ -109,3 +114,7 @@ Prepare the Mo preventive-intelligence API, improved agent UI, complete demo PDF
 - Added explicit Extract/Re-extract PDF and full JSON download actions after UI ownership handoff. Re-extraction clears stale matching; requests cannot replace another selected document's context. The complete suite passed 58 tests: 28 prior tests, eight extraction, nine ingestion and 13 browser tests.
 - Restarted the verified local launcher with backend changes as hidden PID 21456 at http://127.0.0.1:8000. Readiness and extraction capability pass; all 20 live artifact hashes match exports. Actual demo source browsing passed on desktop/mobile with no overflow or JavaScript errors. Current screenshots are output/ui-qa/demo-extraction-desktop.png and demo-extraction-mobile.png.
 - Published implementation commit fc9fb8c on feat/mo-workspace-experience after staged auditing all 24 changed source files for credentials and forbidden data paths. Draft PR https://github.com/abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers/pull/1 is open for integration later; main is unchanged. This supplies a PR link only: no Qovery preview or challenge submission is claimed.
+- The current store contains exactly the 20 previously imported demo documents and no additional uploads. User clarification preserves these for teammate work. DATA_DIR remains ./data; original PDFs and output/extraction remain untouched. Runtime-upload and isolated verification follow-up lanes are active.
+- Follow-up lanes completed: each future UI upload automatically invokes extraction from its saved bytes, with serial batch progress, review warnings, failure/retry, cancel-pending and session/chat isolation. Intake-only API semantics remain compatible for external workers. No backend or data-store change was needed.
+- Validation passed 67 tests: 47 API/provider/parser/ingestion/runtime-upload tests and 20 browser workflows. Fresh temporary stores processed all 20 renamed sample uploads and a newly generated PDF without preloaded artifacts. Root verified every one of the 20 current live artifacts remains exactly equal to the retained exports, and inspected the mobile failure/retry presentation.
+- Prepared output/teammate-extraction-handoff.zip with 47 files: unchanged JSON/text exports and handoff/contracts/validation docs. The ZIP excludes original PDFs, database and credentials and remains ignored. Source guidance is docs/teammate-extraction-handoff.md. The active app continues using ./data with existing results available; no restart or data reset occurred.

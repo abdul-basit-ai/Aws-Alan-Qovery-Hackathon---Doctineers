@@ -110,9 +110,9 @@ function setConnection(connected, label) {
   $("connection-button").setAttribute("aria-label", `Workspace connection: ${label}`);
   $("collect-status").textContent = connected ? `${state.documents.length} document${state.documents.length === 1 ? "" : "s"} collected` : "Connect to begin";
   $("refresh-button").disabled = !connected || state.refreshing || state.uploading;
-  $("file-input").disabled = !connected || state.uploading || state.refreshing;
-  $("welcome-upload").disabled = !connected || state.uploading || state.refreshing;
-  $("drop-zone").setAttribute("aria-disabled", String(!connected || state.uploading || state.refreshing));
+  $("file-input").disabled = !connected || state.uploading || state.refreshing || Boolean(state.extractionJob);
+  $("welcome-upload").disabled = !connected || state.uploading || state.refreshing || Boolean(state.extractionJob);
+  $("drop-zone").setAttribute("aria-disabled", String(!connected || state.uploading || state.refreshing || state.extractionJob));
   $("retry-connection-button").disabled = state.connecting;
   $("delete-button").disabled = !connected || state.deleting || state.loadingSelection || selectedDocumentExtracting();
   $("download-button").disabled = !connected || state.loadingSelection;
@@ -177,7 +177,7 @@ async function connect() {
     $("extract-status").textContent = capabilities.extraction ? "Ready to extract" : "Awaiting integration";
     $("match-status").textContent = capabilities.matching ? "Connected" : "Awaiting integration";
     const welcomeNote = document.querySelector(".welcome-note");
-    if (welcomeNote) welcomeNote.textContent = capabilities.extraction ? "Upload a PDF, then choose Extract PDF. Guideline matching follows separately." : "Extraction and guideline matching are awaiting integration.";
+    if (welcomeNote) welcomeNote.textContent = capabilities.extraction ? "Upload a PDF to extract its contents automatically. Review the sources before guideline matching." : "Extraction and guideline matching are awaiting integration.";
     renderDocuments();
     if (state.documents.length) await selectDocument(state.documents[0].id);
   } catch (error) {
@@ -294,8 +294,8 @@ function extractionActions() {
 
 function updateExtractionControls() {
   for (const button of document.querySelectorAll('[data-action="extract-pdf"]')) {
-    button.disabled = !state.connected || state.loadingSelection || state.deleting || Boolean(state.extractionJob);
-    button.textContent = selectedDocumentExtracting() ? "Extracting PDF..." : state.extractionJob ? "Another PDF is extracting..." : state.extraction ? "Re-extract PDF" : "Extract PDF";
+    button.disabled = !state.connected || state.loadingSelection || state.deleting || state.uploading || Boolean(state.extractionJob);
+    button.textContent = selectedDocumentExtracting() ? "Extracting PDF..." : state.extractionJob ? "Another PDF is extracting..." : state.uploading ? "Batch processing..." : state.extraction ? "Re-extract PDF" : "Extract PDF";
   }
   for (const button of document.querySelectorAll('[data-action="download-extracted-json"]')) {
     button.disabled = !state.connected || state.loadingSelection || selectedDocumentExtracting() || Boolean(state.artifactDownload);
@@ -428,15 +428,18 @@ function renderMatching() {
 
 async function extractDocument() {
   const selected = state.selected;
-  if (!selected || !state.connected || state.capabilities.extraction !== true || state.extractionJob || state.loadingSelection || state.deleting) return;
+  if (!selected || !state.connected || state.capabilities.extraction !== true || state.extractionJob || state.uploading || state.loadingSelection || state.deleting) return;
   const job = { documentId: selected.id, filename: selected.filename, session: state.sessionVersion, controller: new AbortController() };
+  const queueItem = state.queue.find((item) => item.documentId === selected.id);
+  if (queueItem) { queueItem.status = "extracting"; queueItem.error = ""; renderQueue(); }
   state.extractionJob = job;
   resetChat();
   setConnection(true, "Connected");
   showNotice(`Extracting “${job.filename}”. You can keep browsing other documents.`, "info");
   try {
-    await request(`/documents/${encodeURIComponent(job.documentId)}/extract`, { method: "POST", controller: job.controller });
+    const extraction = await request(`/documents/${encodeURIComponent(job.documentId)}/extract`, { method: "POST", controller: job.controller });
     if (job.session !== state.sessionVersion || state.extractionJob !== job) return;
+    if (queueItem) applyExtractionOutcome(queueItem, extraction);
     let loaded = true;
     if (state.selected?.id === job.documentId) {
       selectTab("extraction");
@@ -452,10 +455,14 @@ async function extractDocument() {
   } catch (error) {
     if (job.session !== state.sessionVersion || state.extractionJob !== job || error.cancelled) return;
     if (error.status === 401 || error.status === 403) reportError(error);
-    else showNotice(`Extraction for “${job.filename}” was not confirmed. ${friendlyError(error)} Refresh the document before retrying.`);
+    else {
+      if (queueItem) { queueItem.status = "extraction-error"; queueItem.error = friendlyError(error); }
+      showNotice(`Extraction for “${job.filename}” was not confirmed. ${friendlyError(error)} Refresh the document before retrying.`);
+    }
   } finally {
     if (job.session === state.sessionVersion && state.extractionJob === job) {
       state.extractionJob = null;
+      renderQueue();
       setConnection(state.connected, $("connection-label").textContent);
     }
   }
@@ -542,37 +549,78 @@ async function refreshDocuments() {
 function renderQueue() {
   const queue = $("upload-queue");
   queue.replaceChildren();
-  const finished = state.queue.filter((item) => ["success", "error", "cancelled"].includes(item.status)).length;
-  const success = state.queue.filter((item) => item.status === "success").length;
+  const finished = state.queue.filter((item) => ["success", "review", "extraction-error", "error", "cancelled"].includes(item.status)).length;
+  const success = state.queue.filter((item) => item.documentId).length;
   const failed = state.queue.filter((item) => item.status === "error").length;
+  const extracted = state.queue.filter((item) => item.status === "success" && item.extracted).length;
+  const review = state.queue.filter((item) => item.status === "review").length;
+  const extractionFailed = state.queue.filter((item) => item.status === "extraction-error").length;
   const cancelled = state.queue.filter((item) => item.status === "cancelled").length;
   $("upload-progress").max = Math.max(1, state.queue.length);
   $("upload-progress").value = finished;
   $("upload-progress").hidden = !state.queue.length;
-  $("upload-summary").textContent = !state.queue.length ? "" : state.uploading ? `${finished} of ${state.queue.length} processed · ${success} uploaded` : `${success} uploaded${failed ? ` · ${failed} failed` : ""}${cancelled ? ` · ${cancelled} cancelled` : ""}`;
+  $("upload-summary").textContent = !state.queue.length ? "" : `${state.uploading ? `${finished} of ${state.queue.length} processed · ` : ""}${success} uploaded${extracted ? ` · ${extracted} extracted` : ""}${review ? ` · ${review} need review` : ""}${extractionFailed ? ` · ${extractionFailed} extraction failed` : ""}${failed ? ` · ${failed} upload failed` : ""}${cancelled ? ` · ${cancelled} cancelled` : ""}`;
   $("cancel-queue-button").hidden = !state.queue.some((item) => item.status === "pending");
   $("drop-zone").classList.toggle("busy", state.uploading);
   for (const item of state.queue) {
     const row = node("div", "queue-item");
     row.dataset.state = item.status;
-    const label = { pending: "Waiting", uploading: "Uploading...", success: "Uploaded · awaiting extraction", error: item.error || "Upload failed", cancelled: "Cancelled before upload" }[item.status];
-    row.append(node("span", "queue-name", item.name), node("span", "queue-state", label));
+    const label = { pending: "Waiting", uploading: "Uploading...", extracting: "Uploaded · extracting...", success: item.extracted ? "Extracted" : "Uploaded · awaiting extraction", review: "Extracted · review needed", "extraction-error": `Uploaded · extraction failed: ${item.error || "Choose Extract PDF to retry."}`, error: item.error || "Upload failed", cancelled: "Cancelled before upload" }[item.status];
+    const result = node("span", `queue-state${["review", "extraction-error"].includes(item.status) ? " pending" : ""}`, label);
+    if (item.warnings?.length) result.title = item.warnings.join("\n");
+    row.append(node("span", "queue-name", item.name), result);
     queue.append(row);
+  }
+}
+
+function applyExtractionOutcome(item, extraction) {
+  item.extracted = true;
+  item.warnings = [...(extraction.warnings || [])];
+  if (!extraction.pages?.length || extraction.pages.some((page) => !page.text?.trim())) item.warnings.push("One or more pages have no extracted text. Review the source; OCR may be required.");
+  item.status = item.warnings.length ? "review" : "success";
+  item.error = "";
+  renderQueue();
+}
+
+async function extractUploadedItem(item, uploaded, session) {
+  const job = { documentId: uploaded.id, filename: uploaded.filename, session, controller: new AbortController() };
+  state.extractionJob = job;
+  item.status = "extracting";
+  if (state.selected?.id === uploaded.id) resetChat();
+  renderQueue();
+  setConnection(true, "Connected");
+  try {
+    const extraction = await request(`/documents/${encodeURIComponent(uploaded.id)}/extract`, { method: "POST", controller: job.controller });
+    if (session !== state.sessionVersion || state.extractionJob !== job) return;
+    applyExtractionOutcome(item, extraction);
+    const updated = await request(`/documents/${encodeURIComponent(uploaded.id)}`);
+    if (session !== state.sessionVersion || state.extractionJob !== job) return;
+    state.documents = state.documents.map((entry) => entry.id === updated.id ? updated : entry);
+    renderDocuments();
+    if (state.selected?.id === uploaded.id) await selectDocument(uploaded.id);
+  } finally {
+    if (session === state.sessionVersion && state.extractionJob === job) {
+      state.extractionJob = null;
+      setConnection(state.connected, $("connection-label").textContent);
+    }
   }
 }
 
 async function uploadFiles(files) {
   const chosen = [...files];
   if (!chosen.length || !state.connected) return;
+  if (state.extractionJob) { showNotice("A PDF is being extracted. Add files when it finishes.", "info"); return; }
   if (state.refreshing) { showNotice("The library is refreshing. Add files when it finishes.", "info"); return; }
   if (state.uploading) { showNotice("A batch is already uploading. Add more files when it finishes.", "info"); return; }
   if (chosen.length > 20) { showNotice("Choose up to 20 PDFs per batch. No files from this selection were uploaded."); return; }
   const session = state.sessionVersion;
   const selection = state.selectionVersion;
-  state.queue = chosen.map((file) => ({ file, name: file.name, status: "pending", error: "" }));
+  const conversation = state.chatVersion;
+  const selectWhenFinished = !state.selected && !$("chat-messages").querySelector(".chat-message") && !$("chat-input").value;
+  state.queue = chosen.map((file) => ({ file, name: file.name, status: "pending", error: "", documentId: null, extracted: false, warnings: [] }));
   state.uploading = true;
   $("file-input").value = "";
-  $("upload-status").textContent = "Uploading one file at a time. Extraction will follow separately.";
+  $("upload-status").textContent = state.capabilities.extraction === true ? "Uploading and extracting each PDF in order. Originals are retained if extraction needs attention." : "Uploading one file at a time. Extraction is awaiting integration.";
   showNotice();
   renderQueue();
   setConnection(true, "Connected");
@@ -594,13 +642,16 @@ async function uploadFiles(files) {
     try {
       const uploaded = await request("/documents", { method: "POST", body: data });
       if (session !== state.sessionVersion) return;
+      item.documentId = uploaded.id;
       item.status = "success";
       state.documents = [uploaded, ...state.documents.filter((entry) => entry.id !== uploaded.id)];
       lastUploaded = uploaded;
       renderDocuments();
+      if (state.capabilities.extraction === true) await extractUploadedItem(item, uploaded, session);
     } catch (error) {
       if (session !== state.sessionVersion) return;
-      item.status = "error";
+      item.status = item.extracted ? "review" : item.documentId ? "extraction-error" : "error";
+      if (item.extracted) item.warnings.push("Extraction was saved, but refreshing its results was not confirmed. Refresh the document before retrying.");
       item.error = friendlyError(error);
       if (error.status === 401 || error.status === 403) { reportError(error); return; }
     } finally {
@@ -612,14 +663,14 @@ async function uploadFiles(files) {
   state.uploading = false;
   renderQueue();
   setConnection(true, "Connected");
-  $("upload-status").textContent = "Batch finished. Successful uploads are awaiting extraction.";
-  if (lastUploaded && selection === state.selectionVersion) { selectTab("overview"); await selectDocument(lastUploaded.id); }
+  $("upload-status").textContent = state.capabilities.extraction === true ? "Batch finished. Review the results and source notes. For a failed extraction, select its saved PDF and choose Extract PDF to retry." : "Batch finished. Successful uploads are awaiting extraction.";
+  if (lastUploaded && selectWhenFinished && selection === state.selectionVersion && conversation === state.chatVersion && !$("chat-input").value) { selectTab(state.capabilities.extraction === true ? "extraction" : "overview"); await selectDocument(lastUploaded.id); }
 }
 
 function cancelPendingUploads() {
   for (const item of state.queue) if (item.status === "pending") { item.status = "cancelled"; item.file = null; }
   renderQueue();
-  $("upload-status").textContent = "Pending files cancelled. The current upload will finish.";
+  $("upload-status").textContent = "Pending files cancelled. The current upload and extraction will finish.";
 }
 
 function openDeleteDialog() {

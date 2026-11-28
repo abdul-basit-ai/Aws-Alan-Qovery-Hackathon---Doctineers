@@ -96,13 +96,13 @@ def _negated(folded_line: str, position: int) -> bool:
     return bool(_NEGATION.search(window))
 
 
-def _find(records: list[dict], pattern: str, line_filter=None, unit_filter=None) -> list[dict]:
+def _find(records: list[dict], pattern: str, line_filter=None, document_filter=None) -> list[dict]:
     found = []
     expression = re.compile(pattern)
     for record in records:
+        if document_filter and not document_filter(" ".join(unit["text"] for unit in record["units"])):
+            continue
         for unit in record["units"]:
-            if unit_filter and not unit_filter(unit["text"]):
-                continue
             for original, folded in zip(unit["lines"], unit["folded"]):
                 match = expression.search(folded)
                 if not match or _negated(folded, match.start()) or (line_filter and not line_filter(folded)):
@@ -158,7 +158,7 @@ def _bone(identity: dict, records: list[dict], answers: dict) -> tuple[dict, lis
     fragility = _fact("Fragility fracture", _find(
         records, r"\bfracture",
         line_filter=lambda line: not _PARENT.search(line),
-        unit_filter=lambda text: bool(re.search(r"faible energie|propre hauteur|fragilite|low[- ]energy|standing height", text)),
+        document_filter=lambda text: bool(re.search(r"faible energie|propre hauteur|fragilite|low[- ]energy|standing height", text)),
     ), answers)
     parental = _fact("Parent's hip fracture", _find(
         records, r"\bfracture",

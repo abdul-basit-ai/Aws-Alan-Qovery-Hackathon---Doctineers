@@ -2,6 +2,7 @@ import io
 import os
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -153,6 +154,40 @@ def lab_pdf(rows, day):
     stream = io.BytesIO()
     writer.write(stream)
     return stream.getvalue()
+
+
+DEMO = Path(__file__).resolve().parents[1] / "demo" / "pdfs"
+
+
+@unittest.skipUnless(DEMO.is_dir(), "The synthetic demo corpus is absent")
+class DemoCorpusRuleTests(unittest.TestCase):
+    def test_claire_timeline_reproduces_the_clinical_story(self):
+        from app.extraction import extract_pdf
+
+        inputs = [{"id": path.name[:2], "filename": path.name, "artifact": extract_pdf(path)} for path in sorted(DEMO.glob("*.pdf"))]
+        result = assess(inputs, {})
+        self.assertEqual(result["unassigned_documents"], [])
+        patient, found = rules(result)
+        self.assertEqual(patient["document_count"], 20)
+        liver = found["liver-fibrosis-fib4"]
+        self.assertEqual(liver["computed"]["fib4"], 1.69)
+        self.assertEqual(liver["status"], "completed")
+        sources = {criterion["name"]: {e["document_id"] for e in criterion["evidence"]} for criterion in liver["criteria"]}
+        self.assertEqual(sources["AST (ASAT)"], {"18"})
+        self.assertEqual(sources["Platelet count (complete blood count)"], {"19"})
+        self.assertEqual(sources["Liver elastography (FibroScan)"], {"20"})
+        bone = found["bone-density-dxa"]
+        self.assertEqual(bone["computed"]["t_score"], -2.7)
+        self.assertTrue(bone["critical"])
+        sources = {criterion["name"]: {e["document_id"] for e in criterion["evidence"]} for criterion in bone["criteria"]}
+        self.assertIn("07", sources["Fragility fracture"])
+        self.assertIn("10", sources["Parent's hip fracture"])
+        self.assertIn("10", sources["Oral glucocorticoids for 3 months or more"])
+
+        without_followup = [item for item in inputs if item["id"] not in {"15", "20"}]
+        _, found = rules(assess(without_followup, {}))
+        self.assertEqual(found["liver-fibrosis-fib4"]["title"], "FIB-4 1.69: order a FibroScan")
+        self.assertEqual(found["bone-density-dxa"]["title"], "Prescribe a bone densitometry (DXA)")
 
 
 class AssessmentApiTests(unittest.TestCase):

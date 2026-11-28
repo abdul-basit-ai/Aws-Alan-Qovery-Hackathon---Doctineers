@@ -11,7 +11,7 @@ Live app: [Open Mo](https://z85bc093c-z71d7918a-gtw.z3bfa4a28.rustrocks.me). Cre
 - Patient and doctor signup/login with passwords of 4?128 characters, expiring HttpOnly sessions, CSRF protection and isolated account document stores.
 - Dashboard, Documents and Profile tabs: editable demographics, sourced profile suggestions and original PDF previews.
 - A dashboard using all the patient's documents, with severity/status labels, linked PDF evidence and expandable criteria, quotes and guideline citations.
-- A patient-selected doctor receives clinical reviews in a dedicated inbox. Doctor comments and critical, routine or wrongly flagged decisions appear on the patient dashboard. Changes to supporting data require a fresh review.
+- All platform doctors receive pending clinical reviews in a shared inbox. The first doctor to resolve an item keeps it in their own review history; it disappears for other doctors. Decisions and comments appear on the patient dashboard. Changes to supporting data require a fresh review.
 - PDF intake, authenticated original-file retrieval, individual deletion and a confirmed Delete all documents action in Documents and Profile. Bulk deletion removes PDFs and derived data while preserving your account and manually entered profile.
 - Local PDF extraction with complete page text, layout, tables, narrative sections and evidence-linked measurements, plus validated external extraction submissions.
 - Recursive, repeatable batch ingestion and full JSON/text exports with a dated patient timeline.
@@ -20,7 +20,7 @@ Live app: [Open Mo](https://z85bc093c-z71d7918a-gtw.z3bfa4a28.rustrocks.me). Cre
 - The existing Claude API integration through the hackathon gateway or directly through Amazon Bedrock, retained for worker/API use.
 - Docker, persistent local storage, health endpoints and AWS/Qovery deployment instructions.
 
-Broader guideline coverage and professional identity verification remain integration work. Doctor roles are self-selected for this hackathon prototype; patient assignment controls access to review evidence. The workspace extracts each uploaded PDF automatically, with progress, review notes and retry controls. The parser reads uploaded bytes; it never reads the sample manifest or saved handoff answers. Scanned pages are flagged for OCR or review; OCR is not implemented. The prevention engine supplies guideline citation text; a guideline PDF link appears only when an actual source is supplied.
+Broader guideline coverage and professional identity verification remain integration work. Doctor roles are self-selected for this hackathon prototype. Doctors can access pending review evidence and their own completed reviews. The workspace extracts each uploaded PDF automatically, with progress, review notes and retry controls. The parser reads uploaded bytes; it never reads the sample manifest or saved handoff answers. Scanned pages are flagged for OCR or review; OCR is not implemented. The prevention engine supplies guideline citation text; a guideline PDF link appears only when an actual source is supplied.
 
 ## Run locally
 
@@ -44,7 +44,7 @@ The local launcher loads supported settings from the ignored `.env` without over
 
 ## Clinical review
 
-Create a doctor account with the Doctor role. In a patient account, open Profile and choose that registered doctor. Flagged recommendations then appear in that doctor's review inbox with supporting PDF links. The doctor records a decision and a comment; patients see both on the recommendation. Routine decisions remove clinical-review priority, while wrongly flagged items remain visible as dismissed. Reassignment revokes the previous doctor's access. See the [doctor review contract](docs/doctor-review-contract.md) for endpoints and access rules.
+Create a doctor account with the Doctor role. Flagged recommendations automatically enter every doctor's shared inbox; patients do not choose a doctor. The first doctor to submit a decision and comment resolves that version. It leaves all pending inboxes and remains in the resolver's read-only review history. Patients see the doctor's name, comment and decision. Routine removes clinical-review priority; wrongly flagged items remain visible as dismissed. Changed supporting data creates a new pending review. Deleting documents or clearing extractions removes associated stored review history. See the [doctor review contract](docs/doctor-review-contract.md).
 
 These source changes are not deployed until the user explicitly requests a Qovery deployment. The live deployment may run an earlier revision.
 

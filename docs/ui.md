@@ -36,10 +36,14 @@ Primary and account-access tabs support arrow, Home and End keys. Forms have ass
 
 Run `MO_RUN_UI_TESTS=1 .venv/Scripts/python.exe -m unittest tests.test_ui -v` with the local app running and `requirements-ui.txt` installed. On PowerShell, set `$env:MO_RUN_UI_TESTS='1'` before invoking Python. The suite uses intercepted synthetic API fixtures, never live records or model requests. It covers signup isolation, source-page navigation, evidence, question answers, profile drafts, automatic extraction, review and failure recovery, queue cancellation, reset/delete confirmations, logout races and responsive keyboard navigation. Screenshots are written to ignored `output/patient-ui-qa/`.
 
-## Care team and doctor inbox
+## Shared doctor inbox
 
-Patients choose a registered doctor in Profile. Their clinical-review recommendations become available to that doctor with original PDF evidence. Choosing another doctor or removing the assignment revokes the prior doctor's access. Patients see assignment guidance when no doctor is selected.
+Patients do not select a doctor. Flagged recommendations are automatically shared with all platform doctor accounts. Patient-facing status explains that a doctor will review the finding and their decision/comment will appear on the recommendation.
 
-Doctor accounts open a dedicated inbox rather than a patient document workspace. Reviews include patient identity, the model's reasoning and linked evidence, a critical/routine/wrongly-flagged decision and a required comment. Patient recommendations display the current doctor decision, comment and timestamp. Routine decisions leave the clinical-review priority; dismissed items remain separately visible. Updated evidence requires a new review. Refresh and visible-page updates preserve unsaved review drafts.
+Doctor accounts open a shared Awaiting review inbox. The first doctor to submit a critical/routine/dismissed decision with a comment resolves that evidence version. It disappears from other doctors' views and moves to the resolver's read-only My review history. Simultaneous or stale submissions cannot overwrite a completed decision. History entries retain the clinician comment and timestamp; new evidence produces a new pending version without applying an outdated decision. Deleting documents or clearing extractions removes the patient's associated saved history.
+
+Refresh, focus/visibility changes and visible-page polling keep the inbox current. Drafts persist while an item is still available; resolving it elsewhere removes the draft and its evidence panel on refresh. Routine results leave clinical-review priority and dismissed results remain separately visible to the patient.
 
 Supporting-document labels use11px and recommendation source links use12px on desktop and mobile, with underlines and comfortable line height. Long report excerpts have a short verbatim preview and an expandable full quote.
+
+The shared-review update also reduces global typography to medium sizing and tightens hero, card, form and section spacing. Headings retain a clear hierarchy; controls remain comfortable on desktop and mobile.

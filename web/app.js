@@ -10,9 +10,9 @@ const initials = name => String(name || "You").trim().split(/\s+/).slice(0,2).ma
 const patientPath = path => "/patient" + path;
 const fileUrl = (id,page=1) => "/api/v1/patient/documents/" + encodeURIComponent(id) + "/file#page=" + page;
 const busy = () => state.uploading || !!state.extracting || state.mutation || state.refreshing;
-Object.assign(state,{doctors:[],careDoctor:null,careDirty:false,reviews:[],reviewDrafts:new Map(),doctorRefresh:0,doctorEvidence:null,evidenceRequest:0,polling:false});
+Object.assign(state,{reviews:[],reviewDrafts:new Map(),doctorRefresh:0,doctorEvidence:null,evidenceRequest:0,polling:false});
 const isDoctor = () => state.user?.role==="doctor";
-const reviewIdentity = item => item.patient.id+":"+item.recommendation.review_key;
+const reviewIdentity = item => JSON.stringify([item.patient.id,item.recommendation.review_key,item.recommendation.evidence_version,!!item.is_history]);
 
 function notice(message,tone="info") { $("notice-text").textContent=message; $("notice").dataset.tone=tone; $("notice").hidden=!message; }
 function errorText(error) { return error.name === "AbortError" ? "The request was interrupted. Please try again." : error.message || "Something went wrong. Please try again."; }
@@ -39,10 +39,9 @@ function clearSession(message="") {
   for(const controller of state.controllers) controller.abort();
   state.controllers.clear();
   Object.assign(state,{user:null,csrf:"",documents:[],dashboard:null,profile:null,baseline:{},dirty:false,selected:null,extraction:null,refreshing:false,uploading:false,extracting:null,mutation:false,queue:[],dialog:null});
-  Object.assign(state,{doctors:[],careDoctor:null,careDirty:false,reviews:[],reviewDrafts:new Map(),doctorRefresh:state.doctorRefresh+1,doctorEvidence:null,evidenceRequest:state.evidenceRequest+1,polling:false});
+  Object.assign(state,{reviews:[],reviewDrafts:new Map(),doctorRefresh:state.doctorRefresh+1,doctorEvidence:null,evidenceRequest:state.evidenceRequest+1,polling:false});
   $("doctor-reviews").replaceChildren();$("doctor-pdf-viewer").src="about:blank";$("doctor-evidence").hidden=true;$("doctor-screen").hidden=true;
-  $("care-team-doctor").replaceChildren(node("option","No doctor selected"));$("care-team-doctor").firstChild.value="";
-  for(const id of ["doctor-summary","doctor-error","doctor-evidence-title","doctor-evidence-status","care-team-status","care-team-error","care-team-guidance","dismissed-recommendations"])$(id).replaceChildren();
+  for(const id of ["doctor-summary","doctor-error","doctor-evidence-title","doctor-evidence-status","dismissed-recommendations"])$(id).replaceChildren();
   for(const id of ["doctor-open-pdf","doctor-download-pdf"])$(id).removeAttribute("href");
   $("pdf-viewer").src="about:blank";
   $("app-screen").hidden=true; $("auth-screen").hidden=false;
@@ -94,8 +93,6 @@ function controls() {
   document.querySelectorAll(".answer-options button").forEach(item=>item.disabled=locked);
   $("cancel-queue").disabled=!state.uploading||state.cancelQueue;
   $("export-button").disabled=locked||!state.extraction;
-  $("care-team-save").disabled=locked||!state.careDirty;
-  $("care-team-doctor").disabled=state.mutation;
   $("doctor-refresh").disabled=locked;
   document.querySelectorAll(".review-form button,.review-form select,.review-form textarea").forEach(item=>item.disabled=state.mutation);
   document.querySelectorAll(".review-submit").forEach(item=>item.disabled=locked||item.dataset.stale==="true");
@@ -106,11 +103,10 @@ async function refreshWorkspace() {
   if (!state.user||isDoctor()) return;
   const epoch=state.epoch, version=++state.refresh; state.refreshing=true; controls(); $("dashboard-loading").hidden=false;
   try {
-    const [documents,dashboard,profile,doctors,care]=await Promise.all([api(patientPath("/documents")),api(patientPath("/dashboard")),api(patientPath("/profile")),api(patientPath("/doctors")),api(patientPath("/care-team"))]);
+    const [documents,dashboard,profile]=await Promise.all([api(patientPath("/documents")),api(patientPath("/dashboard")),api(patientPath("/profile"))]);
     if(epoch!==state.epoch||version!==state.refresh)return;
     state.documents=documents.documents; state.dashboard=dashboard; state.profile=profile;
-    state.doctors=doctors.doctors;state.careDoctor=care.doctor;
-    renderLibrary(); renderDashboard(); renderProfile();renderCareTeam();
+    renderLibrary(); renderDashboard(); renderProfile();
   } catch(error) { if(epoch===state.epoch&&version===state.refresh) notice(errorText(error)+" Use Refresh to retry.","error"); }
   finally { if(epoch===state.epoch&&version===state.refresh) { state.refreshing=false; $("dashboard-loading").hidden=true; controls(); } }
 }
@@ -191,32 +187,6 @@ function clinicalFeedback(review) {
   const date=new Date(review.reviewed_at);if(!Number.isNaN(date.getTime()))box.append(node("p","Reviewed "+date.toLocaleString(),"muted small"));
   return box;
 }
-function renderCareGuidance() {
-  const target=$("care-team-guidance");target.replaceChildren();
-  const doctor=state.dashboard?.care_team?.doctor??state.careDoctor;
-  target.append(node("p",doctor?"Your clinical reviews are shared with "+doctor.name+". New decisions appear here automatically.":"Choose a doctor in Profile to review flagged recommendations and their evidence."));
-  target.append(button(doctor?"Manage care team":"Choose your doctor",()=>{switchTab("profile");$("care-team-doctor").focus();}));
-}
-function renderCareTeam() {
-  const selected=state.careDirty?$("care-team-doctor").value:state.careDoctor?.id||"";
-  const select=$("care-team-doctor");select.replaceChildren();const none=node("option","No doctor selected");none.value="";select.append(none);
-  for(const doctor of state.doctors){const option=node("option",doctor.name+" (@"+doctor.username+")");option.value=doctor.id;select.append(option);}
-  if(selected&&!state.doctors.some(doctor=>doctor.id===selected)){const option=node("option","Previously selected doctor is unavailable");option.value=selected;option.disabled=true;select.append(option);}
-  select.value=selected;
-  $("care-team-status").textContent=state.careDirty?"Unsaved care-team change.":state.careDoctor?"Assigned to "+state.careDoctor.name+". Only this doctor can access your clinical review evidence.":"No doctor assigned. Your documents are not shared with a doctor.";
-  controls();
-}
-async function saveCareTeam(event) {
-  event.preventDefault();if(busy()||!state.careDirty)return;
-  const epoch=state.epoch,doctor_id=$("care-team-doctor").value||null;state.mutation=true;controls();$("care-team-error").hidden=true;
-  try {
-    const result=await api(patientPath("/care-team"),{method:"PUT",body:JSON.stringify({doctor_id})});
-    if(epoch!==state.epoch)return;state.careDoctor=result.doctor;state.careDirty=false;
-    if(state.dashboard)state.dashboard.care_team=result;renderCareTeam();renderCareGuidance();await refreshWorkspace();
-    notice(result.doctor?"Care team saved. Current critical recommendations are available to "+result.doctor.name+".":"Doctor access removed. Your documents are no longer shared with the previous doctor.");
-  } catch(error) {if(epoch===state.epoch){$("care-team-error").textContent=errorText(error)+" Save again to retry.";$("care-team-error").hidden=false;}}
-  finally{if(epoch===state.epoch){state.mutation=false;controls();}}
-}
 function renderDashboard() {
   const data=state.dashboard||{}, summary=data.summary||{};
   $("summary-documents").textContent=summary.documents_total||0; $("summary-extracted").textContent=(summary.documents_extracted||0)+" extracted";
@@ -228,7 +198,6 @@ function renderDashboard() {
     (recommendation.status==="dismissed"||recommendation.severity==="dismissed"?dismissed:list).append(card);
   }
   $("dismissed-section").hidden=!dismissed.childNodes.length;
-  renderCareGuidance();
   if(!list.childNodes.length)list.append(empty("Your prevention insights will appear here",state.documents.length?"Mo needs extracted information to assess the supported prevention pathways. Extract your reports to start; missing evidence may limit the assessment.":"Start by adding your medical PDFs in Documents. Mo will review them for prevention opportunities and show the evidence behind each insight."));
   const questions=$("questions-list"); questions.replaceChildren();
   for(const question of data.questions||[]) {
@@ -246,7 +215,7 @@ async function refreshDoctorInbox() {
   try {
     const data=await api("/doctor/reviews");if(epoch!==state.epoch||version!==state.doctorRefresh)return;
     state.reviews=data.reviews;
-    const current=new Set(state.reviews.map(reviewIdentity));for(const key of state.reviewDrafts.keys())if(!current.has(key))state.reviewDrafts.delete(key);
+    const current=new Set(state.reviews.filter(item=>!item.is_history).map(reviewIdentity));for(const key of state.reviewDrafts.keys())if(!current.has(key))state.reviewDrafts.delete(key);
     $("doctor-summary").textContent=(data.summary?.pending||0)+" awaiting review · "+(data.summary?.reviewed||0)+" reviewed";
     if(state.doctorEvidence&&!state.reviews.some(item=>item.patient.id===state.doctorEvidence.patientId&&(item.recommendation.sources||[]).some(source=>source.document_id===state.doctorEvidence.documentId)))closeDoctorEvidence();
     renderDoctorReviews();
@@ -262,10 +231,13 @@ function reviewDraft(item) {
   return draft;
 }
 function doctorReviewCard(item) {
-  const recommendation=item.recommendation,draft=reviewDraft(item),key=reviewIdentity(item);
+  const recommendation=item.recommendation,key=reviewIdentity(item);
   const card=recommendationCard(recommendation,item.patient);card.classList.add("doctor-review-card");card.dataset.reviewKey=recommendation.review_key;card.dataset.identity=key;
+  card.dataset.evidenceVersion=recommendation.evidence_version;card.dataset.isHistory=String(!!item.is_history);
   card.prepend(node("p",item.patient.name+" · @"+item.patient.username,"doctor-patient-identity"));
   card.append(node("p","Original automated finding: "+human(recommendation.model_status||recommendation.status)+". Evidence and criteria above remain available for your review.","muted small"));
+  if(item.is_history){card.append(node("p","Your completed review · read-only. New evidence is reviewed as a separate version.","review-history-note"));return card;}
+  const draft=reviewDraft(item);
   const form=node("form",undefined,"review-form");form.dataset.identity=key;
   const decisionField=node("label",undefined,"field");decisionField.append(node("span","Your assessment"));
   const decision=node("select");decision.name="decision";
@@ -275,7 +247,7 @@ function doctorReviewCard(item) {
   const comment=node("textarea");comment.name="comment";comment.rows=4;comment.maxLength=2000;comment.required=true;comment.value=draft.comment;comment.placeholder="Explain your decision and the next step for the patient.";commentField.append(comment);
   const status=node("p",draft.stale?"The evidence changed. Read the current sources before submitting. Your draft is preserved.":draft.dirty?"Unsaved review draft.":"Your decision and comment will appear on the patient's dashboard.","review-draft-status muted small");status.setAttribute("role","status");
   const error=node("p",draft.error,"inline-error review-error");error.hidden=!draft.error;error.setAttribute("role","alert");
-  const submit=node("button",recommendation.clinical_review?"Update review":"Share review with patient","button primary review-submit");submit.type="submit";submit.dataset.stale=String(draft.stale);
+  const submit=node("button","Complete review","button primary review-submit");submit.type="submit";submit.dataset.stale=String(draft.stale);
   const actions=node("div",undefined,"review-actions");actions.append(submit);
   if(draft.stale)actions.append(button("I have reviewed the latest evidence",()=>{const current=state.reviews.find(entry=>reviewIdentity(entry)===key);if(!current)return;draft.version=current.recommendation.evidence_version;draft.stale=false;draft.error="";card.dataset.signature="";renderDoctorReviews();},"button secondary"));
   const changed=()=>{draft.decision=decision.value;draft.comment=comment.value;draft.dirty=true;status.textContent=draft.stale?"Evidence changed. Review the latest sources before submitting.":"Unsaved review draft.";};
@@ -285,31 +257,31 @@ function doctorReviewCard(item) {
 }
 function renderDoctorReviews() {
   const target=$("doctor-reviews"),filter=$("doctor-filter").value;
-  const items=state.reviews.filter(item=>filter==="all"||(filter==="reviewed")===!!item.recommendation.clinical_review);
+  const items=state.reviews.filter(item=>filter==="all"||(filter==="reviewed")===!!item.is_history);
   const active=document.activeElement,activeKey=active?.closest(".doctor-review-card")?.dataset.identity,activeName=active?.name,start=active?.selectionStart,end=active?.selectionEnd;
   const existing=new Map(Array.from(target.querySelectorAll(".doctor-review-card"),card=>[card.dataset.identity,card]));
   const keys=new Set(items.map(reviewIdentity));for(const child of Array.from(target.children))if(!keys.has(child.dataset.identity))child.remove();
   items.forEach((item,index)=>{
-    const key=reviewIdentity(item),draft=reviewDraft(item),signature=JSON.stringify(item)+":"+draft.stale+":"+draft.error;
+    const key=reviewIdentity(item),draft=item.is_history?null:reviewDraft(item),signature=JSON.stringify(item)+":"+(draft?.stale||false)+":"+(draft?.error||"");
     let card=existing.get(key);if(!card||card.dataset.signature!==signature){const replacement=doctorReviewCard(item);replacement.dataset.signature=signature;if(card?.isConnected)card.replaceWith(replacement);card=replacement;}
     if(target.children[index]!==card)target.insertBefore(card,target.children[index]||null);
   });
-  if(!items.length)target.append(empty(filter==="reviewed"?"No completed reviews yet":"Nothing waiting in this view",state.reviews.length?"Choose another filter to see your other reviews.":"When a patient selects you, their current critical recommendations and supporting documents will appear here."));
+  if(!items.length)target.append(empty(filter==="reviewed"?"No completed reviews yet":"Nothing waiting in this view",state.reviews.length?"Choose another filter to see your other reviews.":"Current critical recommendations are shared automatically. Reviews completed by another doctor leave this inbox."));
   if(activeKey&&activeName){const card=Array.from(target.children).find(item=>item.dataset.identity===activeKey),field=card?.querySelector('[name="'+activeName+'"]');if(field&&field!==document.activeElement){field.focus({preventScroll:true});if(typeof start==="number"&&field.setSelectionRange)field.setSelectionRange(start,end);}}
   controls();
 }
 async function saveDoctorReview(item) {
-  if(busy()||!isDoctor())return;
+  if(busy()||!isDoctor()||item.is_history)return;
   const key=reviewIdentity(item),draft=state.reviewDrafts.get(key);if(!draft||draft.stale)return;
+  if(!state.reviews.some(current=>reviewIdentity(current)===key&&!current.is_history))return;
   const epoch=state.epoch;state.mutation=true;controls();
   try {
     await api("/doctor/patients/"+encodeURIComponent(item.patient.id)+"/reviews/"+encodeURIComponent(item.recommendation.review_key),{method:"PUT",body:JSON.stringify({decision:draft.decision,comment:draft.comment.trim(),evidence_version:draft.version})});
-    if(epoch!==state.epoch)return;state.reviewDrafts.delete(key);await refreshDoctorInbox();notice("Review saved. The patient can now see your decision and comment.");
+    if(epoch!==state.epoch)return;state.reviewDrafts.delete(key);closeDoctorEvidence();await refreshDoctorInbox();notice("Review completed. The patient can see your decision and comment; your read-only copy is in My review history.");
   } catch(error) {
     if(epoch!==state.epoch)return;
-    draft.error=error.status===409?"The evidence changed before this review was saved. Review the latest evidence, then submit again.":errorText(error)+" Your draft is preserved.";
-    if(error.status===409){draft.stale=true;await refreshDoctorInbox();}
-    else if(error.status===404){await refreshDoctorInbox();notice("This review is no longer available or assigned to you.","error");}
+    draft.error=errorText(error)+" Your draft is preserved.";
+    if([409,404].includes(error.status)){state.reviewDrafts.delete(key);closeDoctorEvidence();await refreshDoctorInbox();notice(error.status===409?"This version changed or was already resolved by a doctor. The inbox has been refreshed; the previous draft was cleared.":"This review is no longer available. The inbox has been refreshed.","error");}
     renderDoctorReviews();
   } finally {if(epoch===state.epoch){state.mutation=false;controls();}}
 }
@@ -463,9 +435,7 @@ $("cancel-queue").addEventListener("click",()=>{state.cancelQueue=true;controls(
 $("profile-form").addEventListener("submit",saveProfile);for(const field of fields)$("profile-"+field).addEventListener("input",profileChanged);
 $("delete-button").addEventListener("click",()=>confirmAction("delete"));$("reset-button").addEventListener("click",()=>confirmAction("reset"));$("cancel-confirm").addEventListener("click",closeDialog);$("confirm-action").addEventListener("click",executeConfirmation);$("confirm-dialog").addEventListener("cancel",event=>{event.preventDefault();if(!state.mutation)closeDialog();});
 $("delete-all-button").addEventListener("click",()=>confirmAction("deleteall"));$("profile-delete-all-button").addEventListener("click",()=>confirmAction("deleteall"));
-$("care-team-doctor").addEventListener("change",()=>{state.careDirty=$("care-team-doctor").value!==(state.careDoctor?.id||"");renderCareTeam();});
-$("care-team-form").addEventListener("submit",saveCareTeam);
 $("doctor-refresh").addEventListener("click",refreshDoctorInbox);$("doctor-filter").addEventListener("change",renderDoctorReviews);$("doctor-close-evidence").addEventListener("click",closeDoctorEvidence);
-setInterval(pollReviews,30000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pollReviews();});
+setInterval(pollReviews,30000);window.addEventListener("focus",pollReviews);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pollReviews();});
 const initialEpoch=state.epoch;
 api("/auth/session").then(session=>{if(initialEpoch===state.epoch)return activate(session);}).catch(error=>{if(initialEpoch===state.epoch&&error.status!==401){$("auth-error").textContent=errorText(error)+" Sign in to retry.";$("auth-error").hidden=false;}});

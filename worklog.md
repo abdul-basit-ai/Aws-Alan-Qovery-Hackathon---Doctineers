@@ -2,9 +2,13 @@
 
 ## Goal
 
-Extend the patient prevention workspace with doctor accounts, patient-directed clinical-review sharing, a doctor inbox and evidence-linked comments/decisions. Preserve extraction, patient data, teammate rules and handoff. Publish to main without deploying until explicitly requested.
+Extend the patient prevention workspace with doctor accounts, automatic shared clinical-review routing, atomic resolution, resolver-only history and evidence-linked comments/decisions. Preserve extraction, patient data, teammate rules and handoff. Publish to main without deploying until explicitly requested.
 
 ## Current instructions
+
+- Reduce overall UI typography to medium sizing and tighten unnecessary whitespace across auth/patient/doctor screens, retaining readable heading hierarchy and comfortable controls. Frontend owner notified directly.
+
+- Latest correction supersedes doctor assignment: automatically share pending reviews with all platform doctors. First resolver removes the item from everyone's pending inbox; only that doctor retains read-only review history. Remove the patient choose-doctor UI. Push main, no Qovery deployment.
 
 - Make Why this recommendation concise: existing FIB-4 guideline/formula text first, then relevant verbatim report excerpts; collapse detailed criteria/additional evidence and retain smaller source links. No clinical-rule changes. Frontend owner notified directly.
 
@@ -47,6 +51,8 @@ Extend the patient prevention workspace with doctor accounts, patient-directed c
 
 ## Owners
 
+- Shared review queue correction: pdf_ingestion owns review/accounts/API backend and clinical-review tests; api owns web/ and UI tests; root owns docs/worklog/Git/handoff and integrated verification. Follow docs/doctor-review-contract.md and coordinate directly.
+
 - Doctor review: root assembles docs/worklog/Git and integrated verification; pdf_ingestion owns accounts/patient API/new review service and targeted backend tests; api owns web files and targeted UI tests. Shared interface: docs/doctor-review-contract.md. Peers coordinate directly, with no overlapping writes.
 
 - Password minimum update: root owns API validation, signup UI/hint, two focused checks and Git publication; no active peer or deployment lane.
@@ -70,6 +76,8 @@ Extend the patient prevention workspace with doctor accounts, patient-directed c
 - Prevention rules: Juliette's session owns app/prevention.py, tests/test_prevention.py, the assessment endpoints/answers table and the Prevention check panel (web/index.html, web/app.js, web/styles.css additions). Merged from feat/prevention-rules as 06aaefa on renewed explicit authorization; clinical logic is preserved in the patient redesign.
 
 ## Unfinished work
+
+- [x] Replace assigned routing with a shared pending queue, atomic resolution and resolver-only history; remove selection UI and verify two-doctor contention.
 
 - [x] Implement and integrate doctor roles, patient-selected care team, scoped inbox and source-versioned decisions.
 - [x] Verify the complete review journey and prepare main publication without Qovery deployment.
@@ -248,3 +256,11 @@ Extend the patient prevention workspace with doctor accounts, patient-directed c
 - Seven focused frontend cases passed for role routing, care-team assignment, clinician feedback, source access, draft/conflict recovery and session clearing. Smaller source labels11px/links12px verified at1440/390. User then requested compact explanations with the existing FIB-4 guideline at the top; frontend peer is applying that bounded follow-up. Local launcher restarted as hiddenPID18412 to load completed doctor APIs; readiness and registered inbox route pass. Qovery unchanged.
 
 - Final compact-explanation follow-up passed three focused browser cases: existing FIB-4 citation first, medical-history report excerpts next, full quotes/criteria/additional evidence expandable, source labels11px and links12px. Root reviewed desktop/mobile screenshots. No clinical rule, live user data or Qovery deployment changed. Doctor implementation, updated contracts and refreshed teammate archive are ready for main publication.
+
+- User explicitly chooses automatic routing to all doctor accounts, replacing the earlier patient-selected access boundary. Completion belongs to the first resolving doctor; competing submissions must fail rather than overwrite. Historical decisions survive changed evidence but patient document deletion/extraction clearing removes related stored history to preserve existing data-removal semantics.
+
+- Shared queue and compact UI integrated. Five focused frontend cases passed. Root actual two-doctor journey passed automatic routing without assignment, first-resolution success/competing409, resolver-only read-only history, fresh review after profile change while prior history remains, correct patient attribution and bulk-delete history cleanup. Desktop1440/mobile390 screenshots reviewed with smaller typography/tighter layout and no overflow. Backend migration/concurrency checks are finishing; no deployment or full suite.
+
+- Final backend verification passed6 clinical-review cases and2 related deletion cases, including actual two-thread resolution contention (one200/one409), loser evidence denial, read-only resolver history, account migration and source/profile/answer invalidation. Five focused frontend cases and the integrated two-doctor journey pass. Global body text14px, desktop/mobile headings34/28px, reduced card/form/section spacing; source typography11/12px preserved. User-facing docs and teammate archive updated for shared routing. Publication prepared for main; Qovery remains unchanged.
+
+- Restarted only the verified local Mo process as hidden launcher27464; readiness200 after shared-review migration. No live patient uploads were deleted, no test accounts were added to the live store, and no Qovery action was performed.

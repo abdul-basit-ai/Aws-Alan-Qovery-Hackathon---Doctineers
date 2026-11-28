@@ -47,10 +47,11 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         self.profile = copy.deepcopy(PROFILE)
         self.authenticated = True
         self.role = "patient"
-        self.assigned_doctor = None
         self.review_decision = None
         self.review_version = "synthetic-v1"
         self.fail_review_conflict = False
+        self.resolved_elsewhere = False
+        self.doctor_history = []
         self.doctor_expired = False
         self.calls = []
         self.fail_extract = False
@@ -76,7 +77,7 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
     def dashboard(self):
         has_results = bool(self.extractions)
         dismissed = self.review_decision and self.review_decision["decision"] == "dismissed"
-        return {"profile": self.profile, "care_team": {"doctor": self.assigned_doctor}, "summary": {"documents_total": len(self.documents), "documents_extracted": len(self.extractions), "recommendations": int(has_results and not dismissed), "needs_review": int(has_results and not self.review_decision)}, "recommendations": [self.recommendation()] if has_results else [], "questions": [{"id": "synthetic-question", "text": "Is this synthetic detail correct?", "answer": None, "patient_key": "synthetic-patient", "patient_name": "Alex Example"}] if has_results else [], "warnings": ["Synthetic source needs verification."] if has_results else [], "generated_at": "2026-11-28T10:00:00Z"}
+        return {"profile": self.profile, "summary": {"documents_total": len(self.documents), "documents_extracted": len(self.extractions), "recommendations": int(has_results and not dismissed), "needs_review": int(has_results and not self.review_decision)}, "recommendations": [self.recommendation()] if has_results else [], "questions": [{"id": "synthetic-question", "text": "Is this synthetic detail correct?", "answer": None, "patient_key": "synthetic-patient", "patient_name": "Alex Example"}] if has_results else [], "warnings": ["Synthetic source needs verification."] if has_results else [], "generated_at": "2026-11-28T10:00:00Z"}
 
     def recommendation(self):
         result = {**copy.deepcopy(RECOMMENDATION), "review_key": "synthetic-review-key", "evidence_version": self.review_version, "clinical_review": self.review_decision}
@@ -113,27 +114,25 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         if path == "/auth/logout":
             self.authenticated = False
             self.fulfill(route, status=204)
-        elif path == "/patient/doctors":
-            self.fulfill(route, {"doctors": [{"id": "synthetic-doctor", "name": "Dr Example", "username": "doctor.example"}]})
-        elif path == "/patient/care-team":
-            if method == "PUT":
-                self.assigned_doctor = {"id": "synthetic-doctor", "name": "Dr Example", "username": "doctor.example"} if request.post_data_json["doctor_id"] else None
-            self.fulfill(route, {"doctor": self.assigned_doctor})
         elif path == "/doctor/reviews":
             if self.doctor_expired:
                 self.fulfill(route, {"detail": "Session expired"}, 401)
             else:
-                self.fulfill(route, {"reviews": [{"patient": {"id": "synthetic-patient-account", "name": "Alex Example", "username": "alex.test"}, "recommendation": self.recommendation()}], "summary": {"pending": int(not self.review_decision), "reviewed": int(bool(self.review_decision))}})
+                pending = [] if self.review_decision or self.resolved_elsewhere else [{"patient": {"id": "synthetic-patient-account", "name": "Alex Example", "username": "alex.test"}, "recommendation": self.recommendation(), "is_history": False}]
+                self.fulfill(route, {"reviews": pending + self.doctor_history, "summary": {"pending": len(pending), "reviewed": len(self.doctor_history)}})
         elif path.startswith("/doctor/patients/") and path.endswith("/file"):
             route.fulfill(status=200, content_type="application/pdf", body=b"%PDF-1.4\n%%EOF")
         elif path.startswith("/doctor/patients/") and "/reviews/" in path:
             payload = request.post_data_json
-            if self.fail_review_conflict:
+            if self.resolved_elsewhere:
+                self.fulfill(route, {"detail": "Review already resolved by another doctor"}, 409)
+            elif self.fail_review_conflict:
                 self.review_version = "synthetic-v2"
                 self.fulfill(route, {"detail": "Evidence changed"}, 409)
             else:
                 self.assertEqual(payload["evidence_version"], self.review_version)
                 self.review_decision = self.review(payload["decision"], payload["comment"])
+                self.doctor_history.append({"patient": {"id": "synthetic-patient-account", "name": "Alex Example", "username": "alex.test"}, "recommendation": self.recommendation(), "is_history": True})
                 self.fulfill(route, {"review": self.review_decision})
         elif path == "/patient/documents" and method == "GET":
             self.fulfill(route, {"documents": self.documents})
@@ -493,16 +492,12 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         login = next(json.loads(call[3]) for call in self.calls if call[1] == "/auth/login")
         self.assertNotIn("role", login)
 
-    def test_patient_care_team_feedback_and_dismissed_placement(self):
+    def test_patient_shared_review_feedback_without_assignment(self):
         self.start()
-        expect(self.page.locator("#care-team-guidance")).to_contain_text("Choose a doctor")
+        expect(self.page.locator("#review-routing-status")).to_contain_text("automatically available")
+        expect(self.page.locator("#care-team-form")).to_have_count(0)
         self.page.locator("#tab-profile").click()
         self.page.locator("#profile-name").fill("Unsaved patient draft")
-        self.page.locator("#care-team-doctor").select_option("synthetic-doctor")
-        self.page.locator("#care-team-save").click()
-        expect(self.page.locator("#care-team-status")).to_contain_text("Assigned to Dr Example")
-        expect(self.page.locator("#profile-name")).to_have_value("Unsaved patient draft")
-        expect(self.page.locator("#refresh-button")).to_be_enabled()
         self.review_decision = self.review("routine", "Routine follow-up is appropriate.")
         self.page.locator("#tab-dashboard").click()
         self.page.locator("#refresh-button").click()
@@ -517,36 +512,75 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         expect(self.page.locator("#summary-recommendations")).to_have_text("0")
         self.page.locator("#tab-profile").click()
         expect(self.page.locator("#profile-name")).to_have_value("Unsaved patient draft")
-        self.page.locator("#care-team-doctor").select_option("")
-        self.page.locator("#care-team-save").click()
-        expect(self.page.locator("#care-team-status")).to_contain_text("No doctor assigned")
+        self.assertFalse(any(path in {"/patient/doctors", "/patient/care-team"} for _, path, _, _ in self.calls))
 
-    def test_doctor_review_draft_conflict_routine_and_dismissed(self):
+    def test_shared_review_history_versions_are_read_only(self):
+        self.role = "doctor"
+        self.start()
+        pending = self.page.locator('.doctor-review-card[data-is-history="false"]')
+        pending.locator("select[name=decision]").select_option("routine")
+        pending.locator("textarea[name=comment]").fill("First version reviewed.")
+        self.page.evaluate("window.dispatchEvent(new Event('focus'))")
+        expect(self.page.locator("#doctor-loading")).to_be_hidden()
+        expect(pending.locator("textarea[name=comment]")).to_have_value("First version reviewed.")
+        pending.locator(".review-submit").click()
+        expect(self.page.locator("#doctor-summary")).to_contain_text("1 reviewed")
+        expect(pending).to_have_count(0)
+        self.page.locator("#doctor-filter").select_option("reviewed")
+        history = self.page.locator('.doctor-review-card[data-is-history="true"]')
+        expect(history).to_have_count(1)
+        expect(history.locator(".clinical-review-feedback")).to_contain_text("First version reviewed.")
+        expect(history.locator(".review-form")).to_have_count(0)
+        self.review_version = "synthetic-v2"
+        self.review_decision = None
+        self.page.locator("#doctor-refresh").click()
+        expect(self.page.locator("#doctor-summary")).to_contain_text("1 awaiting review")
+        self.page.locator("#doctor-filter").select_option("all")
+        expect(self.page.locator(".doctor-review-card")).to_have_count(2)
+        expect(pending).to_have_attribute("data-evidence-version", "synthetic-v2")
+        expect(history).to_have_attribute("data-evidence-version", "synthetic-v1")
+        pending.locator("select[name=decision]").select_option("dismissed")
+        pending.locator("textarea[name=comment]").fill("New evidence reviewed separately.")
+        pending.locator(".review-submit").click()
+        expect(history).to_have_count(2)
+        expect(self.page.locator(".review-form")).to_have_count(0)
+        self.assertEqual(len(set(history.evaluate_all("cards => cards.map(card => card.dataset.identity)"))), 2)
+        self.page.screenshot(path=str(self.output / "shared-history-desktop.png"), full_page=True)
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
+        self.page.screenshot(path=str(self.output / "shared-history-mobile.png"), full_page=True)
+
+    def test_shared_review_resolved_elsewhere_clears_stale_form_and_evidence(self):
         self.role = "doctor"
         self.start()
         card = self.page.locator(".doctor-review-card")
-        card.locator("select[name=decision]").select_option("routine")
-        card.locator("textarea[name=comment]").fill("Keep this review draft.")
-        self.page.locator("#doctor-refresh").click()
-        expect(card.locator("textarea[name=comment]")).to_have_value("Keep this review draft.")
-        expect(card.locator(".review-submit")).to_be_enabled()
+        card.locator(".source-link").first.click()
+        expect(self.page.locator("#doctor-pdf-viewer")).not_to_have_attribute("src", "about:blank")
+        card.locator("textarea[name=comment]").fill("This stale draft must not be submitted twice.")
+        self.resolved_elsewhere = True
+        card.locator(".review-submit").click()
+        expect(self.page.locator("#notice")).to_contain_text("already resolved")
+        expect(self.page.locator(".doctor-review-card")).to_have_count(0)
+        expect(self.page.locator("#doctor-pdf-viewer")).to_have_attribute("src", "about:blank")
+        self.page.locator("#doctor-filter").select_option("reviewed")
+        expect(self.page.locator(".doctor-review-card")).to_have_count(0)
+        self.assertEqual(self.page.evaluate("state.reviewDrafts.size"), 0)
+        self.assertEqual(sum(method == "PUT" and "/doctor/" in path for method, path, _, _ in self.calls), 1)
+
+    def test_shared_review_changed_version_discards_old_draft(self):
+        self.role = "doctor"
+        self.start()
+        card = self.page.locator(".doctor-review-card")
+        card.locator("textarea[name=comment]").fill("Comment on the old evidence.")
         self.fail_review_conflict = True
         card.locator(".review-submit").click()
-        expect(card.locator(".review-error")).to_contain_text("evidence changed")
-        expect(card.locator(".review-submit")).to_be_disabled()
-        expect(card.locator("textarea[name=comment]")).to_have_value("Keep this review draft.")
+        expect(card).to_have_attribute("data-evidence-version", "synthetic-v2")
+        expect(card.locator("textarea[name=comment]")).to_have_value("")
+        expect(self.page.locator("#notice")).to_contain_text("previous draft was cleared")
         self.fail_review_conflict = False
-        self.page.get_by_role("button", name="I have reviewed the latest evidence").click()
+        card.locator("textarea[name=comment]").fill("Comment on the new evidence.")
         card.locator(".review-submit").click()
-        expect(self.page.locator("#doctor-summary")).to_have_text("0 awaiting review · 1 reviewed")
-        self.page.locator("#doctor-filter").select_option("reviewed")
-        expect(card.locator(".clinical-review-feedback")).to_contain_text("Keep this review draft.")
-        card.locator("select[name=decision]").select_option("dismissed")
-        card.locator("textarea[name=comment]").fill("No longer indicated after source review.")
-        card.locator(".review-submit").click()
-        expect(card.locator(".clinical-review-feedback")).to_contain_text("No longer indicated after source review.")
-        self.assertEqual(self.review_decision["decision"], "dismissed")
-        self.page.screenshot(path=str(self.output / "doctor-reviewed-desktop.png"), full_page=True)
+        expect(self.page.locator("#doctor-summary")).to_contain_text("1 reviewed")
 
     def test_doctor_evidence_and_expired_session_clear_private_state(self):
         self.role = "doctor"

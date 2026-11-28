@@ -38,10 +38,6 @@ class SignupPayload(LoginPayload):
     role: Literal["patient", "doctor"] = "patient"
 
 
-class CareTeamPayload(PrivatePayload):
-    doctor_id: UUID | None
-
-
 class ClinicalReviewPayload(PrivatePayload):
     decision: Literal["critical", "routine", "dismissed"]
     comment: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
@@ -214,8 +210,8 @@ def include_patient_routes(application: FastAPI, accounts: Accounts, upload_limi
 
     @patient.delete("/documents")
     def delete_documents(session: Session = Depends(mutate), store: Store = Depends(write_workspace)) -> dict[str, int]:
-        deleted = store.delete_documents()
-        reviews.invalidate_patient(session.user["id"])
+        with reviews.remove_evidence(session.user["id"]):
+            deleted = store.delete_documents()
         return {"documents_deleted": deleted}
 
     @patient.get("/documents/{document_id}", response_model=Document)
@@ -228,8 +224,8 @@ def include_patient_routes(application: FastAPI, accounts: Accounts, upload_limi
 
     @patient.delete("/documents/{document_id}", status_code=204)
     def delete_document(document_id: UUID, session: Session = Depends(mutate), store: Store = Depends(write_workspace)):
-        store.delete(str(document_id))
-        reviews.invalidate_patient(session.user["id"])
+        with reviews.remove_evidence(session.user["id"], str(document_id)):
+            store.delete(str(document_id))
         return Response(status_code=204)
 
     @patient.post("/documents/{document_id}/extract", response_model=Extraction)
@@ -253,8 +249,8 @@ def include_patient_routes(application: FastAPI, accounts: Accounts, upload_limi
 
     @patient.delete("/extractions")
     def clear_extractions(session: Session = Depends(mutate), store: Store = Depends(write_workspace)) -> dict[str, int]:
-        reset = store.clear_extractions(clear_answers=True)
-        reviews.invalidate_patient(session.user["id"])
+        with reviews.remove_evidence(session.user["id"]):
+            reset = store.clear_extractions(clear_answers=True)
         return {"documents_reset": reset}
 
     @patient.get("/profile")
@@ -269,19 +265,6 @@ def include_patient_routes(application: FastAPI, accounts: Accounts, upload_limi
     @patient.get("/dashboard")
     def get_dashboard(session: Session = Depends(active_session), store: Store = Depends(read_workspace)):
         return reviews.patient_dashboard(session.user["id"], store)
-
-    @patient.get("/doctors")
-    def doctors():
-        return {"doctors": reviews.doctors()}
-
-    @patient.get("/care-team")
-    def care_team(session: Session = Depends(active_session)):
-        return reviews.care_team(session.user["id"])
-
-    @patient.put("/care-team")
-    def assign_doctor(payload: CareTeamPayload, session: Session = Depends(mutate)):
-        doctor_id = str(payload.doctor_id) if payload.doctor_id is not None else None
-        return reviews.assign(session.user["id"], doctor_id)
 
     @patient.put("/assessment/patients/{patient_key}/answers/{question_id}")
     def answer_question(patient_key: str, question_id: str, payload: AnswerRequest,
@@ -300,7 +283,7 @@ def include_patient_routes(application: FastAPI, accounts: Accounts, upload_limi
 
     @doctor.put("/patients/{patient_id}/reviews/{review_key}")
     def save_review(patient_id: UUID, review_key: str, payload: ClinicalReviewPayload, session: Session = Depends(mutate)):
-        return {"review": reviews.save(session.user["id"], str(patient_id), review_key,
+        return {"review": reviews.save(session.user, str(patient_id), review_key,
                                        payload.evidence_version, payload.decision, payload.comment)}
 
     @doctor.get("/patients/{patient_id}/documents/{document_id}/file")

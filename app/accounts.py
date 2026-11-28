@@ -103,7 +103,7 @@ class Accounts:
             connection.execute("BEGIN IMMEDIATE")
             if "role" not in {column["name"] for column in connection.execute("PRAGMA table_info(users)")}:
                 connection.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'patient' CHECK(role IN ('patient','doctor'))")
-            clinical_reviews.initialize(connection)
+            clinical_reviews.initialize(connection, self.workspace)
 
     def workspace(self, account_id: str) -> Store:
         target = self.workspaces / account_id
@@ -189,5 +189,5 @@ class Accounts:
             profile["manual_fields"] = [field for field in PROFILE_FIELDS if field in manual_fields]
             connection.execute("UPDATE users SET profile=? WHERE id=?", (json.dumps(profile), account_id))
             if profile != previous:
-                clinical_reviews.invalidate(connection, account_id)
+                clinical_reviews.revise(connection, account_id)
         return profile

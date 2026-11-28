@@ -54,7 +54,7 @@ Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI 
 - [x] Verify runtime extraction from freshly uploaded sample bytes and a novel PDF in isolated stores; preserve and package the existing teammate artifacts.
 - [x] Verify all other branch tips are included in main and remove redundant branches.
 - [x] Add and validate confirmed clear-extraction UI/API with stale-job protection, keeping PDFs and exports intact.
-- [ ] Publish the reset feature and explicitly authorized synthetic handoff data/archive on main.
+- [x] Publish the reset feature and explicitly authorized synthetic handoff data/archive on main.
 - [x] Verify live gateway inference through the local app using approved network execution. Direct AWS region/credentials and boto3 are only needed if switching to the optional direct Bedrock provider.
 - [x] Select and inspect the Git remote; repository is empty and the connected GitHub account has write access.
 - [x] Publish the checked application source to the selected repository.
@@ -133,3 +133,4 @@ Prepare a reusable runtime PDF upload/extraction pipeline, improved Mo agent UI 
 - Prepared demo/pdfs with 20 byte-identical explicitly synthetic sources, demo/manifest.json and demo/handoff with 43 JSON/text exports. demo/teammate-handoff.zip contains 69 verified files with sources, exports and contracts; the same archive is copied to ignored output for local sharing. All source hashes and per-document JSON copies were verified. Docker's existing allowlist excludes demo data.
 - Added Git binary attributes for PDFs and ZIPs so Windows line-ending conversion cannot change PDF offsets or invalidate the published source hashes. Staged bytes are checked against original artifacts before publication.
 - Restarted the verified local app as hidden PID 19196. Readiness, reset endpoint registration and opening/cancelling its dialog passed. All 20 saved live artifacts still exactly match the retained handoff; DATA_DIR remains ./data.
+- Published f4d8f71 to origin/main with the reset feature and complete synthetic teammate dataset/archive. Staged audit covered 84 files and verified all 20 PDF byte sequences and 69 ZIP members; no credentials or live database were included. Main is the sole retained branch locally and on origin.

@@ -6,6 +6,8 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 
 ## Current instructions
 
+- User explicitly requested retrying deployment of the compact formatting correction. Qovery management recovered; deploy published e008afc and verify public readiness/assets without repeating functional suites or uploading sample PDFs.
+
 - Latest user request: restore the previous UI formatting. Compare with the prior public release before changes, preserve new functionality and Alan logo, and clarify whether the target is the compact prior layout or earlier larger typography. This is a UI correction; future cloud deployment still requires authorization.
 
 - User now explicitly requests redeployment including anonymous PDF/follow-up features and Alan logo. Reuse the existing mo-api service, volume and secrets; verify deployment and public readiness. This supersedes the preparation-only boundary for this update.
@@ -89,7 +91,7 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 
 ## Unfinished work
 
-- [ ] Deploy the compact formatting correction when Qovery management recovers; current503 prevents issuing the follow-up deployment. The earlier8b3b537feature release is public.
+- [x] Deploy the compact formatting correction after Qovery recovery and verify exact public assets.
 
 - [x] Restore the prior compact priorities-first layout without removing anonymous evidence or doctor follow-up.
 
@@ -307,3 +309,7 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 - No clarification answer received after a reasonable interval; used the preceding compact release as baseline. Moved doctor requests into the existing dashboard side panel, removed separate oversized request-card treatments, and collapsed reply forms while preserving expanded dirty/error drafts. Mobile recommendations again precede follow-up. Alan logo and anonymous evidence remain. One affected browser test passed in7seconds; desktop/mobile screenshots checked, no overflow or backend change. Root owns this correction.
 
 - Qovery management still returns503 after the formatting correction. Current redeployment request encompasses this in-turn correction, but no second deployment was issued during the outage. Publish corrected UI to main; local app serves it immediately. Public8b3b537remains healthy with new features; formatting correction awaits management recovery.
+
+- Deployment retry: clean main matches publishede008afc; Qovery API recovered and confirms8b3b537DEPLOYED with auto-deployfalse. Requested deployment of exacte008afc on existing mo-api; retain data, secrets and settings.
+
+- Retry succeeded: Qovery confirms exacte008afcDEPLOYED. Build16s, application rollout49s, router18s after queue wait. Public readiness200, protected routes401, expected schemas and exact HTML/JS/CSS/Alan-logo match pass. No repeated functional tests, sample uploads, settings changes or data mutations. Final documentation records the new live commit; automatic deployment remains disabled and future deployment requires a request.

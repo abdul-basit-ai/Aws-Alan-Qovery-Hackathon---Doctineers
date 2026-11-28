@@ -48,7 +48,7 @@ The local launcher loads supported settings from the ignored `.env` without over
 
 Create a doctor account with the Doctor role. Flagged recommendations automatically enter every doctor's shared inbox; patients do not choose a doctor. The first doctor to submit a decision and comment resolves that version. It leaves all pending inboxes and remains in the resolver's read-only review history. Patients see the doctor's name, comment and decision. Routine removes clinical-review priority; wrongly flagged items remain visible as dismissed. Changed supporting data creates a new pending review. Deleting documents or clearing extractions removes associated stored review history. See the [doctor review contract](docs/doctor-review-contract.md).
 
-The anonymized-document, doctor follow-up and Alan-logo release `8b3b537` is serving at the public URL. Readiness, protected follow-up routes and exact frontend/Alan-logo content were verified. Qovery deployments remain manual.
+Release `e008afc` is serving at the public URL with the restored compact layout, anonymized documents, doctor follow-up and Alan logo. Readiness, protected follow-up routes and exact frontend/Alan-logo content were verified. Qovery deployments remain manual.
 
 ## Anonymized evidence and follow-up
 

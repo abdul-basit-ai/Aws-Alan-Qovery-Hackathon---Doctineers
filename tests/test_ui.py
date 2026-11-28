@@ -282,7 +282,7 @@ class PatientWorkspaceBrowserTests(unittest.TestCase):
         self.page.locator("#confirm-action").click()
         expect(self.page.locator("#confirm-dialog")).not_to_be_visible()
         expect(self.page.locator("#library-count")).to_have_text("1 files")
-        expect(self.page.locator("#extraction-content")).to_contain_text("Run extraction")
+        expect(self.page.locator("#extraction-content")).to_contain_text("Extract this report")
         expect(self.page.locator("#pdf-viewer")).to_have_attribute("src", "/api/v1/patient/documents/synthetic-labs/file#page=1")
         self.page.locator("#tab-dashboard").click()
         expect(self.page.locator("#summary-recommendations")).to_have_text("0")

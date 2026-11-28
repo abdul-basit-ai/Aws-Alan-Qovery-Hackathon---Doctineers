@@ -6,6 +6,8 @@ Build the patient account experience around the reusable extraction pipeline and
 
 ## Current instructions
 
+- Latest positioning: present Mo throughout the UI as a Proactive Prevention Care Agent. Emphasize prevention opportunities, evidence and care-team next steps without implying unimplemented monitoring or clinical approval.
+
 - Latest request: substantially improve Mo visually using Alan formatting as inspiration. Preserve all account, PDF and recommendation workflows; use original Mo assets and keep clinical content unchanged.
 
 - The initial inspection-only instruction was superseded by explicit authorization to delegate API and infrastructure implementation.
@@ -31,6 +33,8 @@ Build the patient account experience around the reusable extraction pipeline and
 
 ## Owners
 
+- Prevention positioning copy: root owns web/index.html, web/app.js, docs/ui.md, the existing test assertion update in tests/test_ui.py and worklog; no parallel lane is needed for this bounded wording update.
+
 - Alan-inspired polish: root assembles and owns web/index.html/web/app.js/worklog/Git; api owns web/styles.css; pdf_validation owns tests/test_ui.py/docs/ui.md and isolated visual QA. Non-overlapping lanes coordinate directly.
 
 - Root: assembler, shared integration contract, Bedrock adapter, README, final validation and this worklog; now owns gateway adapter/facade, gateway tests and ignored local environment configuration.
@@ -46,6 +50,8 @@ Build the patient account experience around the reusable extraction pipeline and
 - Prevention rules: Juliette's session owns app/prevention.py, tests/test_prevention.py, the assessment endpoints/answers table and the Prevention check panel (web/index.html, web/app.js, web/styles.css additions). Merged from feat/prevention-rules as 06aaefa on renewed explicit authorization; clinical logic is preserved in the patient redesign.
 
 ## Unfinished work
+
+- [x] Align visible and dynamic UI wording with the Proactive Prevention Care Agent pitch and validate responsive copy.
 
 - [x] Apply Alan-inspired typography, lilac/cream palette, spacing, original illustration and polished layouts across all four screens.
 - [x] Verify existing browser journeys and desktop/mobile visuals, then publish to main.
@@ -189,3 +195,7 @@ Build the patient account experience around the reusable extraction pipeline and
 - Fixed the final narrow summary-label wrap and suggestion-label contrast. Publication includes only web/index.html, web/styles.css, web/app.js, tests/test_ui.py, docs/ui.md and worklog; no backend, live-data, credential or guideline changes. Main app serves these static changes immediately without a restart.
 
 - Published6a49105 to origin/main. Final QA confirmed all11 browser journeys and15 visual states at1440/390/320px; no sampled low-contrast text, small supporting type or horizontal overflow remained. All320px summary labels fit their cards. No backend restart or data change was required.
+
+- Updating static and dynamic UI copy across sign-in/signup, page title, header, prevention dashboard, document intake, profile and empty/success states to match the pitch. Clinical rules, recommendation content, data and layouts are unchanged.
+
+- Prevention positioning copy is complete: title/header identify Mo as Proactive Prevention Care Agent; entry headline is Prevention starts with the full picture; dashboard priorities, intake and state messages explain prevention opportunities and evidence. All11 browser cases pass after updating one existing extraction-copy assertion and rerunning that case. Desktop768/1440 and mobile320 auth/dashboard checks passed; root visually inspected the new sign-in screen. No clinical rules, data or API behavior changed.

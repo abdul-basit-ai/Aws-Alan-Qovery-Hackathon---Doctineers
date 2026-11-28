@@ -1,6 +1,6 @@
 # Patient workspace
 
-Mo has three primary tabs for Dashboard, Documents and Profile. Alan’s public site inspired the cream and lilac palette, rounded typography and pill-shaped controls. The workspace uses Mo branding and original illustrations. FastAPI serves the interface and its assets locally.
+Mo is presented as a Proactive Prevention Care Agent, with three primary tabs for Dashboard, Documents and Profile. The copy emphasizes prevention opportunities, screening and follow-up, evidence and clinical review. It does not imply continuous background monitoring or automatic clinical approval. Alan’s public site inspired the cream and lilac palette, rounded typography and pill-shaped controls. The workspace uses Mo branding and original illustrations. FastAPI serves the interface and its assets locally.
 
 ## Accounts
 

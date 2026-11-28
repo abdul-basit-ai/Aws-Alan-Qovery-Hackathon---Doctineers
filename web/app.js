@@ -49,8 +49,8 @@ function clearSession(message="") {
 }
 function setAuthMode(mode) {
   state.authMode=mode; const signup=mode==="signup";
-  $("auth-title").textContent=signup?"Make room for your health":"Welcome back";
-  $("auth-description").textContent=signup?"Create your own private workspace to get started.":"Sign in to continue to your health dashboard.";
+  $("auth-title").textContent=signup?"Start your prevention journey":"Welcome back";
+  $("auth-description").textContent=signup?"Create an account and add your records so Mo can identify prevention opportunities.":"Sign in to review your prevention insights and next steps.";
   $("signup-name-group").hidden=!signup; $("signup-name").required=signup; $("password-hint").hidden=!signup;
   $("auth-password").minLength=signup?12:1; $("auth-password").autocomplete=signup?"new-password":"current-password";
   $("auth-submit").textContent=signup?"Create account":"Sign in";
@@ -64,7 +64,7 @@ async function activate(session) {
 }
 function accountName(name) {
   $("account-name").textContent=name; $("account-initials").textContent=initials(name);
-  $("dashboard-greeting").textContent="Your health, "+String(name||"").split(" ")[0];
+  $("dashboard-greeting").textContent="Your prevention, "+String(name||"").split(" ")[0];
   $("profile-display-name").textContent=name; $("profile-initials").textContent=initials(name); $("profile-username").textContent="@"+state.user.username;
 }
 function switchTab(tab) {
@@ -147,7 +147,7 @@ function renderDashboard() {
     if(recommendation.confidence!==null&&recommendation.confidence!==undefined) details.append(node("p","Reported confidence: "+recommendation.confidence,"confidence-note"));
     card.append(details); list.append(card);
   }
-  if(!list.childNodes.length)list.append(empty("Your next steps will appear here",state.documents.length?"Extract your documents to check the supported prevention pathways. Missing information may limit what can be assessed.":"Start by adding your medical PDFs in Documents. Your dashboard will connect their supporting evidence."));
+  if(!list.childNodes.length)list.append(empty("Your prevention insights will appear here",state.documents.length?"Mo needs extracted information to assess the supported prevention pathways. Extract your reports to start; missing evidence may limit the assessment.":"Start by adding your medical PDFs in Documents. Mo will review them for prevention opportunities and show the evidence behind each insight."));
   const questions=$("questions-list"); questions.replaceChildren();
   for(const question of data.questions||[]) {
     const box=node("div",undefined,"question"); box.append(node("p",question.patient_name||"Your records","question-person"),node("p",question.text));
@@ -155,12 +155,12 @@ function renderDashboard() {
     for(const answer of ["yes","no","unknown"]) { const choice=button(answer==="unknown"?"Not sure":answer[0].toUpperCase()+answer.slice(1),()=>saveAnswer(question,answer),"button secondary"); choice.setAttribute("aria-pressed",question.answer===answer); options.append(choice); }
     box.append(options); questions.append(box);
   }
-  if(!questions.childNodes.length)questions.append(node("p","No questions to answer right now.","muted small"));
+  if(!questions.childNodes.length)questions.append(node("p","Mo has no follow-up questions for you right now.","muted small"));
   const date=new Date(data.generated_at); $("dashboard-updated").textContent=Number.isNaN(date.getTime())?"":"Updated "+date.toLocaleString(); controls();
 }
 async function saveAnswer(question,answer) {
   if(busy())return; const epoch=state.epoch; state.mutation=true; controls();
-  try {const dashboard=await api(patientPath("/assessment/patients/"+encodeURIComponent(question.patient_key)+"/answers/"+encodeURIComponent(question.id)),{method:"PUT",body:JSON.stringify({answer})}); if(epoch!==state.epoch)return; state.dashboard=dashboard;renderDashboard();notice("Your answer has been saved.");}
+  try {const dashboard=await api(patientPath("/assessment/patients/"+encodeURIComponent(question.patient_key)+"/answers/"+encodeURIComponent(question.id)),{method:"PUT",body:JSON.stringify({answer})}); if(epoch!==state.epoch)return; state.dashboard=dashboard;renderDashboard();notice("Your answer is saved and your prevention insights are updated.");}
   catch(error){if(epoch===state.epoch)notice(errorText(error)+" Select your answer again to retry.","error");}
   finally{if(epoch===state.epoch){state.mutation=false;controls();}}
 }
@@ -189,7 +189,7 @@ async function openDocument(id,page=1) {
 function renderExtraction() {
   const data=state.extraction, content=$("extraction-content");content.replaceChildren();$("extract-button").textContent=data?"Re-extract PDF":"Extract PDF";
   $("extraction-status").textContent=data?((data.warnings||[]).length?"Extracted · source review needed":"Extracted from this PDF"):"No extracted information yet. The original PDF is preserved.";
-  if(!data){content.append(node("p","Run extraction to make this document available to the dashboard.","muted small"));controls();return;}
+  if(!data){content.append(node("p","Extract this report so Mo can include its information in your prevention assessment.","muted small"));controls();return;}
   for(const warning of data.warnings||[])content.append(node("p",warning,"warning-box"));
   for(const observation of data.observations||[]) {const row=node("div",undefined,"observation");row.append(node("strong",observation.name),node("span",String(observation.value??"")+" "+(observation.unit||""),"observation-value"),sourceButton({...observation,document_id:state.selected.id,filename:"View source"}));content.append(row);}
   for(const page of data.pages||[]) {const details=node("details",undefined,"extraction-text");details.append(node("summary","Page "+page.page+" · extracted text"),node("pre",page.text||"No readable text detected. Source review or OCR is needed."));content.append(details);}
@@ -232,7 +232,7 @@ async function uploadFiles(files) {
   }
   if(epoch!==state.epoch)return;state.uploading=false;renderQueue();await refreshWorkspace();
 }
-async function extractSelected(){if(busy()||!state.selected)return;const id=state.selected.id,epoch=state.epoch,selection=state.selection;state.extracting=id;controls();$("extraction-status").textContent="Extracting this PDF…";try{const data=await api(patientPath("/documents/"+encodeURIComponent(id)+"/extract"),{method:"POST"});if(epoch!==state.epoch)return;if(selection===state.selection){state.extraction=data;renderExtraction();}await refreshWorkspace();notice((data.warnings||[]).length?"Extraction complete. Review the source warnings.":"Extraction complete. Your dashboard is updated.");}catch(error){if(epoch===state.epoch){notice(errorText(error)+" The original is preserved; use Extract PDF to retry.","error");if(selection===state.selection)renderExtraction();}}finally{if(epoch===state.epoch){state.extracting=null;controls();}}}
+async function extractSelected(){if(busy()||!state.selected)return;const id=state.selected.id,epoch=state.epoch,selection=state.selection;state.extracting=id;controls();$("extraction-status").textContent="Extracting this PDF…";try{const data=await api(patientPath("/documents/"+encodeURIComponent(id)+"/extract"),{method:"POST"});if(epoch!==state.epoch)return;if(selection===state.selection){state.extraction=data;renderExtraction();}await refreshWorkspace();notice((data.warnings||[]).length?"Extraction complete. Review the source warnings.":"Extraction complete. Mo has updated your prevention insights.");}catch(error){if(epoch===state.epoch){notice(errorText(error)+" The original is preserved; use Extract PDF to retry.","error");if(selection===state.selection)renderExtraction();}}finally{if(epoch===state.epoch){state.extracting=null;controls();}}}
 async function exportSelected(){if(busy()||!state.selected)return;const doc=state.selected,epoch=state.epoch;try{const blob=await api(patientPath("/documents/"+encodeURIComponent(doc.id)+"/artifact"),{blob:true});if(epoch!==state.epoch)return;const url=URL.createObjectURL(blob),anchor=node("a");anchor.href=url;anchor.download=doc.filename.replace(/\.pdf$/i,"").replace(/[^a-zA-Z0-9_.-]/g,"_")+".json";document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(error){if(epoch===state.epoch)notice(error.status===404?"A full JSON artifact is not available. Re-extract this PDF, then export again.":errorText(error),"error");}}
 function confirmAction(kind){if(busy())return;const selected=state.selected;if(kind==="delete"&&!selected)return;state.dialog={kind,id:selected?.id,epoch:state.epoch,opener:document.activeElement};$("confirm-title").textContent=kind==="reset"?"Clear extracted data?":"Delete this document?";$("confirm-description").textContent=kind==="reset"?"Remove all extracted text, observations, full JSON artifacts, matching results and saved prevention answers from your account.":"Remove this original PDF and its extracted information from your account.";$("confirm-detail").textContent=kind==="reset"?"Your uploaded PDFs remain available for re-extraction. Previously exported files are unaffected.":selected.filename;$("confirm-error").hidden=true;$("confirm-action").textContent=kind==="reset"?"Clear extracted data":"Delete document";$("confirm-dialog").showModal();$("cancel-confirm").focus();}
 function closeDialog(){const opener=state.dialog?.opener;$("confirm-dialog").close();state.dialog=null;opener?.focus();}

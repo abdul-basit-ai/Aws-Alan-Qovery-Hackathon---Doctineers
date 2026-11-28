@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const state = { token: "", connected: false, capabilities: {}, documents: [], selected: null, extraction: null, matching: null, selectionVersion: 0, sessionVersion: 0, tab: "overview", uploading: false, chatting: false };
+const state = { token: "", connected: false, connecting: false, capabilities: {}, documents: [], selected: null, extraction: null, matching: null, selectionVersion: 0, sessionVersion: 0, chatVersion: 0, tab: "overview", uploading: false, chatting: false, loadingSelection: false, refreshing: false, queue: [], pendingDelete: null, deleting: false, chatController: null, extractionJob: null, artifactDownload: null, controllers: new Set() };
 const statusLabels = { awaiting_extraction: "Awaiting extraction", extracted: "Extracted", matched: "Evidence matched" };
 const assistantIntroduction = $("chat-messages").firstElementChild.cloneNode(true);
 
@@ -12,22 +12,22 @@ function node(tag, className, text) {
   return element;
 }
 
-function showNotice(message = "") {
-  $("notice").textContent = message;
+function showNotice(message = "", tone = "error") {
+  $("notice-message").textContent = message;
   $("notice").hidden = !message;
+  $("notice").dataset.tone = tone;
 }
 
-function friendlyError(error) {
-  return error.message || "Something went wrong. Please try again.";
-}
+function friendlyError(error) { return error.message || "Something went wrong. Please try again."; }
 
 async function request(path, options = {}) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), path.endsWith("/chat") ? 100000 : 45000);
-  const headers = new Headers(options.headers || {});
+  const { asBlob = false, controller = new AbortController(), ...init } = options;
+  state.controllers.add(controller);
+  const timeout = setTimeout(() => controller.abort("timeout"), path.endsWith("/chat") ? 65000 : 45000);
+  const headers = new Headers(init.headers || {});
   if (state.token) headers.set("Authorization", `Bearer ${state.token}`);
   try {
-    const response = await fetch(`/api/v1${path}`, { ...options, headers, signal: controller.signal, cache: "no-store" });
+    const response = await fetch(`/api/v1${path}`, { ...init, headers, signal: controller.signal, cache: "no-store" });
     if (!response.ok) {
       let message = response.status === 401 || response.status === 403 ? "Connect with a valid workspace API token." : `The request failed (${response.status}).`;
       try {
@@ -40,14 +40,66 @@ async function request(path, options = {}) {
       throw error;
     }
     if (response.status === 204) return null;
-    if (options.asBlob) return response.blob();
-    return response.json();
+    return await (asBlob ? response.blob() : response.json());
   } catch (error) {
-    if (error.name === "AbortError") throw new Error("The request timed out. Refresh to check whether it completed before trying again.");
-    if (error instanceof TypeError) throw new Error("Cannot reach the workspace. Check that the API is running and try again.");
+    if (controller.signal.aborted) {
+      const failure = new Error(controller.signal.reason === "timeout" ? "The request timed out. Refresh to check whether it completed before trying again." : "Request cancelled.");
+      failure.cancelled = controller.signal.reason !== "timeout";
+      throw failure;
+    }
+    if (error instanceof TypeError) throw new Error("Cannot reach the workspace. Check your connection, then retry.");
     throw error;
   } finally {
     clearTimeout(timeout);
+    state.controllers.delete(controller);
+  }
+}
+
+function switchPanel(panel, focus = false) {
+  if (!["documents", "workspace", "assistant"].includes(panel)) return;
+  document.body.dataset.mobilePanel = panel;
+  for (const button of document.querySelectorAll("[data-panel-switch]")) button.setAttribute("aria-pressed", String(button.dataset.panelSwitch === panel));
+  if (focus) {
+    const target = panel === "documents" ? $("document-search") : panel === "assistant" ? $("chat-input") : $("document-title");
+    if (!target.disabled && target.offsetParent !== null) target.focus({ preventScroll: true });
+  }
+}
+
+function claudeConfigured() { return typeof state.capabilities.claude === "boolean" ? state.capabilities.claude : state.capabilities.bedrock === true; }
+
+function selectedDocumentExtracting() { return Boolean(state.selected && state.extractionJob?.documentId === state.selected.id); }
+
+function updateChatAvailability() {
+  const configured = state.connected && claudeConfigured();
+  const provider = state.capabilities.llm_provider || (state.capabilities.bedrock === true ? "bedrock" : null);
+  const providerName = provider === "gateway" ? "Hackathon gateway" : provider === "bedrock" ? "Amazon Bedrock" : "Model provider";
+  const hasContext = Boolean(state.selected && state.extraction);
+  const extracting = selectedDocumentExtracting();
+  $("agent-status").textContent = !state.connected ? "Not connected" : configured ? "Ready when you are" : "Awaiting configuration";
+  $("model-provider").textContent = provider === "gateway" || provider === "bedrock" ? `Claude via ${providerName}` : "Claude document assistant";
+  $("chat-availability").textContent = !state.connected ? "Connect your workspace to ask Mo a question." : !configured ? "Claude is awaiting model configuration." : extracting ? "Extracting this PDF. Document questions will be available when the saved results are refreshed." : state.loadingSelection ? "Loading this document's saved context..." : state.chatting ? "Mo is working on your question. Clear this conversation to cancel." : hasContext ? "Answers use saved extraction. Each question is independent." : state.selected ? "General questions only: this PDF has not been extracted and is not sent to Mo." : "Ask a general question, or select an extracted document for context.";
+  $("chat-context-label").textContent = hasContext ? "DOCUMENT CONTEXT" : "GENERAL MODE";
+  $("chat-context").textContent = hasContext ? state.selected.filename : state.selected ? `${state.selected.filename} · PDF not included` : "No document attached";
+  $("chat-input").placeholder = hasContext ? "What would you like to understand about this document?" : "Ask a general question (no PDF context)...";
+  $("chat-input").disabled = !configured || state.chatting || state.loadingSelection || extracting;
+  $("send-button").disabled = !configured || state.chatting || state.loadingSelection || extracting || !$("chat-input").value.trim();
+  $("clear-chat-button").disabled = !$("chat-messages").querySelector(".chat-message") && !$("chat-input").value;
+  $("chat-character-count").textContent = `${$("chat-input").value.length.toLocaleString()} / ${$("chat-input").maxLength.toLocaleString()}`;
+  const prompts = hasContext ? [
+    ["Summarize this document", "Summarize the extracted document in plain language, citing the relevant page numbers."],
+    ["Explain the observations", "Explain the observations in this extraction and identify what the document does not establish."],
+    ["Questions for my clinician", "Based only on this extraction, what clarifying questions could I ask my clinician?"]
+  ] : [
+    ["How does this workspace work?", "Explain how document intake, extraction and guideline matching fit together in this workspace."],
+    ["Prepare my documents", "What should I check before uploading a medical PDF for extraction?"],
+    ["Understand source references", "Why do extracted observations need a source page and a supporting quote?"]
+  ];
+  for (const [index, button] of [...document.querySelectorAll(".prompt-button")].entries()) {
+    const prompt = prompts[index % prompts.length];
+    if (button.firstElementChild) button.firstElementChild.textContent = prompt[0];
+    else button.textContent = prompt[0];
+    button.dataset.prompt = prompt[1];
+    button.disabled = !configured || state.chatting || state.loadingSelection || extracting;
   }
 }
 
@@ -55,38 +107,37 @@ function setConnection(connected, label) {
   state.connected = connected;
   $("connection-label").textContent = label;
   $("connection-dot").classList.toggle("connected", connected);
-  $("collect-status").textContent = connected ? "Ready for documents" : "Connect to begin";
-  $("refresh-button").disabled = !connected;
-  $("file-input").disabled = !connected || state.uploading;
-  $("welcome-upload").disabled = !connected || state.uploading;
+  $("connection-button").setAttribute("aria-label", `Workspace connection: ${label}`);
+  $("collect-status").textContent = connected ? `${state.documents.length} document${state.documents.length === 1 ? "" : "s"} collected` : "Connect to begin";
+  $("refresh-button").disabled = !connected || state.refreshing || state.uploading;
+  $("file-input").disabled = !connected || state.uploading || state.refreshing;
+  $("welcome-upload").disabled = !connected || state.uploading || state.refreshing;
+  $("drop-zone").setAttribute("aria-disabled", String(!connected || state.uploading || state.refreshing));
+  $("retry-connection-button").disabled = state.connecting;
+  $("delete-button").disabled = !connected || state.deleting || state.loadingSelection || selectedDocumentExtracting();
+  $("download-button").disabled = !connected || state.loadingSelection;
+  updateChatAvailability();
+  updateExtractionControls();
+}
+
+function resetChat() {
+  state.chatVersion += 1;
+  state.chatController?.abort("context-change");
+  state.chatController = null;
+  state.chatting = false;
+  $("chat-messages").replaceChildren(assistantIntroduction.cloneNode(true));
+  $("chat-input").value = "";
   updateChatAvailability();
 }
 
-function claudeConfigured() {
-  return typeof state.capabilities.claude === "boolean" ? state.capabilities.claude : state.capabilities.bedrock === true;
-}
-
-function updateChatAvailability() {
-  const configured = state.connected && claudeConfigured();
-  const provider = state.capabilities.llm_provider || (state.capabilities.bedrock === true ? "bedrock" : null);
-  const providerName = provider === "gateway" ? "Hackathon gateway" : provider === "bedrock" ? "Amazon Bedrock" : "Model provider";
-  $("agent-status").textContent = !state.connected ? "Not connected" : configured ? `${providerName} configured` : "Awaiting configuration";
-  $("model-provider").textContent = provider === "gateway" || provider === "bedrock" ? `Claude via ${providerName}` : "Claude document assistant";
-  $("chat-availability").textContent = !state.connected ? "Connect to the workspace to use Mo." : configured ? "Model access is checked when you send a message." : "Claude is awaiting model configuration.";
-  $("chat-input").disabled = !configured || state.chatting;
-  $("send-button").disabled = !configured || state.chatting;
-  $("chat-context").textContent = state.selected ? state.extraction ? state.selected.filename : `${state.selected.filename} · No extracted context yet` : "No document selected";
-}
-
 function clearWorkspace() {
-  state.documents = [];
-  state.selected = null;
-  state.extraction = null;
-  state.matching = null;
-  state.capabilities = {};
+  for (const controller of state.controllers) controller.abort("workspace-change");
+  Object.assign(state, { documents: [], selected: null, extraction: null, matching: null, capabilities: {}, uploading: false, loadingSelection: false, refreshing: false, deleting: false, pendingDelete: null, extractionJob: null, artifactDownload: null, queue: [] });
   state.selectionVersion += 1;
-  $("chat-messages").replaceChildren(assistantIntroduction.cloneNode(true));
-  $("chat-input").value = "";
+  $("delete-dialog").close();
+  $("cancel-delete-button").disabled = false;
+  $("refresh-button").textContent = "Refresh";
+  resetChat();
   $("document-title").textContent = "";
   $("document-meta").textContent = "";
   for (const name of ["overview", "extraction", "matching"]) $(`panel-${name}`).replaceChildren();
@@ -94,14 +145,28 @@ function clearWorkspace() {
   $("upload-status").textContent = "";
   $("extract-status").textContent = "Awaiting integration";
   $("match-status").textContent = "Awaiting integration";
+  $("document-search").value = "";
+  $("document-filter").value = "all";
+  renderQueue();
   renderDocuments();
   renderSelected();
+}
+
+function reportError(error) {
+  if (error.cancelled) return;
+  if (error.status === 401 || error.status === 403) {
+    state.sessionVersion += 1;
+    clearWorkspace();
+    setConnection(false, "Reconnect workspace");
+  }
+  showNotice(friendlyError(error));
 }
 
 async function connect() {
   const version = ++state.sessionVersion;
   clearWorkspace();
-  setConnection(false, "Connecting");
+  state.connecting = true;
+  setConnection(false, "Connecting...");
   showNotice();
   try {
     const [capabilities, payload] = await Promise.all([request("/capabilities"), request("/documents")]);
@@ -109,77 +174,96 @@ async function connect() {
     state.capabilities = capabilities;
     state.documents = payload.documents;
     setConnection(true, "Connected");
-    $("extract-status").textContent = capabilities.extraction ? "Connected" : "Awaiting integration";
+    $("extract-status").textContent = capabilities.extraction ? "Ready to extract" : "Awaiting integration";
     $("match-status").textContent = capabilities.matching ? "Connected" : "Awaiting integration";
+    const welcomeNote = document.querySelector(".welcome-note");
+    if (welcomeNote) welcomeNote.textContent = capabilities.extraction ? "Upload a PDF, then choose Extract PDF. Guideline matching follows separately." : "Extraction and guideline matching are awaiting integration.";
     renderDocuments();
     if (state.documents.length) await selectDocument(state.documents[0].id);
   } catch (error) {
-    if (version !== state.sessionVersion) return;
-    setConnection(false, "Connect workspace");
-    showNotice(friendlyError(error));
+    if (version !== state.sessionVersion || error.cancelled) return;
+    setConnection(false, error.status === 401 ? "Connect workspace" : "Connection unavailable");
+    showNotice(`${friendlyError(error)} Open connection settings to retry.`);
     renderDocuments();
+  } finally {
+    if (version === state.sessionVersion) {
+      state.connecting = false;
+      $("retry-connection-button").disabled = false;
+    }
   }
 }
 
 function renderDocuments() {
   const list = $("document-list");
   list.replaceChildren();
+  const query = $("document-search").value.trim().toLocaleLowerCase();
+  const filter = $("document-filter").value;
+  const documents = state.documents.filter((item) => item.filename.toLocaleLowerCase().includes(query) && (filter === "all" || item.status === filter));
   $("document-count").textContent = state.documents.length;
-  if (!state.documents.length) {
-    list.append(node("p", "empty-list", state.connected ? "No documents yet. Add a PDF to start building the patient story." : "Connect to view your documents."));
+  $("document-results-count").textContent = query || filter !== "all" ? `${documents.length} of ${state.documents.length} shown` : `${state.documents.length} document${state.documents.length === 1 ? "" : "s"}`;
+  $("clear-search-button").hidden = !query && filter === "all";
+  $("collect-status").textContent = state.connected ? `${state.documents.length} document${state.documents.length === 1 ? "" : "s"} collected` : "Connect to begin";
+  if (!documents.length) {
+    list.append(node("p", "empty-list", !state.connected ? "Connect to view your documents." : state.documents.length ? "No documents match these filters. Try a different name or clear the filters." : "Your library starts here. Add a PDF to begin."));
     return;
   }
-  for (const document of state.documents) {
-    const button = node("button", `document-card${state.selected?.id === document.id ? " selected" : ""}`);
+  for (const item of documents) {
+    const button = node("button", `document-card${state.selected?.id === item.id ? " selected" : ""}`);
     button.type = "button";
-    button.setAttribute("aria-pressed", String(state.selected?.id === document.id));
-    button.title = document.filename;
+    button.dataset.documentId = item.id;
+    button.dataset.status = item.status;
+    button.setAttribute("aria-pressed", String(state.selected?.id === item.id));
+    button.title = item.filename;
     button.append(node("span", "file-icon", "PDF"));
     const content = node("span", "document-card-content");
-    content.append(node("strong", "", document.filename), node("small", "", statusLabels[document.status] || document.status));
+    content.append(node("strong", "", item.filename), node("small", "", statusLabels[item.status] || item.status), node("span", "document-size", formatSize(item.size_bytes)));
     button.append(content);
-    button.addEventListener("click", () => selectDocument(document.id));
+    button.addEventListener("click", () => { switchPanel("workspace"); selectDocument(item.id, true); });
     list.append(button);
   }
 }
 
 async function optionalResult(path) {
-  try {
-    return await request(path);
-  } catch (error) {
-    if (error.status === 404) return null;
-    throw error;
-  }
+  try { return await request(path); } catch (error) { if (error.status === 404) return null; throw error; }
 }
 
-async function selectDocument(id) {
+async function selectDocument(id, focus = false) {
   const version = ++state.selectionVersion;
   const session = state.sessionVersion;
-  state.selected = state.documents.find((document) => document.id === id) || null;
+  state.selected = state.documents.find((item) => item.id === id) || null;
   state.extraction = null;
   state.matching = null;
+  state.loadingSelection = true;
+  resetChat();
   renderDocuments();
   renderSelected(true);
-  showNotice();
+  setConnection(state.connected, $("connection-label").textContent);
   try {
-    const [document, extraction, matching] = await Promise.all([request(`/documents/${encodeURIComponent(id)}`), optionalResult(`/documents/${encodeURIComponent(id)}/extraction`), optionalResult(`/documents/${encodeURIComponent(id)}/matching`)]);
+    const [item, extraction, matching] = await Promise.all([request(`/documents/${encodeURIComponent(id)}`), optionalResult(`/documents/${encodeURIComponent(id)}/extraction`), optionalResult(`/documents/${encodeURIComponent(id)}/matching`)]);
     if (version !== state.selectionVersion || session !== state.sessionVersion) return;
-    state.selected = document;
+    state.selected = item;
     state.extraction = extraction;
     state.matching = matching;
-    state.documents = state.documents.map((entry) => entry.id === id ? document : entry);
+    state.documents = state.documents.map((entry) => entry.id === id ? item : entry);
     renderDocuments();
     renderSelected();
+    if (focus) { $("document-title").tabIndex = -1; $("document-title").focus({ preventScroll: true }); }
+    return true;
   } catch (error) {
     if (version !== state.selectionVersion || session !== state.sessionVersion) return;
-    showNotice(friendlyError(error));
-    renderSelected(false, "Results could not be loaded. Refresh to try again.");
+    reportError(error);
+    renderSelected(false, "Saved results could not be loaded. Use Refresh to try again.");
+    return false;
+  } finally {
+    if (version === state.selectionVersion && session === state.sessionVersion) {
+      state.loadingSelection = false;
+      setConnection(state.connected, $("connection-label").textContent);
+      $("document-panel").setAttribute("aria-busy", "false");
+    }
   }
 }
 
-function formatSize(bytes) {
-  return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
+function formatSize(bytes) { return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`; }
 
 function card(title, description, status, statusClass = "") {
   const element = node("section", "result-card");
@@ -189,81 +273,140 @@ function card(title, description, status, statusClass = "") {
   return element;
 }
 
+function extractionActions() {
+  const actions = node("div", "document-actions");
+  if (state.capabilities.extraction === true) {
+    const extract = node("button", state.extraction ? "secondary-button" : "primary-button", state.extraction ? "Re-extract PDF" : "Extract PDF");
+    extract.type = "button";
+    extract.dataset.action = "extract-pdf";
+    extract.addEventListener("click", extractDocument);
+    actions.append(extract);
+  }
+  if (state.extraction) {
+    const download = node("button", "secondary-button", "Download extracted JSON");
+    download.type = "button";
+    download.dataset.action = "download-extracted-json";
+    download.addEventListener("click", downloadExtractedJson);
+    actions.append(download);
+  }
+  return actions;
+}
+
+function updateExtractionControls() {
+  for (const button of document.querySelectorAll('[data-action="extract-pdf"]')) {
+    button.disabled = !state.connected || state.loadingSelection || state.deleting || Boolean(state.extractionJob);
+    button.textContent = selectedDocumentExtracting() ? "Extracting PDF..." : state.extractionJob ? "Another PDF is extracting..." : state.extraction ? "Re-extract PDF" : "Extract PDF";
+  }
+  for (const button of document.querySelectorAll('[data-action="download-extracted-json"]')) {
+    button.disabled = !state.connected || state.loadingSelection || selectedDocumentExtracting() || Boolean(state.artifactDownload);
+    button.textContent = state.artifactDownload?.documentId === state.selected?.id ? "Preparing JSON..." : "Download extracted JSON";
+  }
+}
+
 function renderSelected(loading = false, errorMessage = "") {
   $("welcome-panel").hidden = !!state.selected;
   $("document-panel").hidden = !state.selected;
   updateChatAvailability();
   if (!state.selected) return;
-  const document = state.selected;
-  $("document-title").textContent = document.filename;
-  const date = new Date(document.created_at);
-  $("document-meta").textContent = `${formatSize(document.size_bytes)} · Added ${Number.isNaN(date.getTime()) ? "recently" : date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`;
-  for (const name of ["overview", "extraction", "matching"]) $( `panel-${name}`).replaceChildren();
+  const item = state.selected;
+  $("document-title").textContent = item.filename;
+  const date = new Date(item.created_at);
+  $("document-meta").textContent = `${formatSize(item.size_bytes)} · ${statusLabels[item.status] || item.status} · Added ${Number.isNaN(date.getTime()) ? "recently" : date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`;
+  for (const name of ["overview", "extraction", "matching"]) $(`panel-${name}`).replaceChildren();
+  $("document-panel").setAttribute("aria-busy", String(loading));
   if (loading || errorMessage) {
-    for (const name of ["overview", "extraction", "matching"]) $(`panel-${name}`).append(card(loading ? "Loading document…" : "Unable to load results", errorMessage || "Retrieving saved results from your workspace."));
+    for (const name of ["overview", "extraction", "matching"]) $(`panel-${name}`).append(card(loading ? "Opening your document..." : "Unable to load results", errorMessage || "Retrieving the saved source and results."));
     return;
   }
   const overview = $("panel-overview");
   const metrics = node("div", "metric-grid");
-  for (const [value, label] of [[document.page_count ?? "—", "Pages"], [state.extraction?.observations?.length ?? "—", "Observations"], [state.matching?.recommendations?.length ?? "—", "Recommendations"]]) {
+  for (const [value, label] of [[item.page_count ?? "—", "Source pages"], [state.extraction?.observations?.length ?? "—", "Observations"], [state.matching?.recommendations?.length ?? "—", "Recommendations"]]) {
     const metric = node("div", "metric");
     metric.append(node("strong", "", value), node("span", "", label));
     metrics.append(metric);
   }
-  overview.append(metrics);
-  overview.append(card("Document received", "The original PDF is stored and ready for your extraction workflow.", "Upload complete", "success"));
-  overview.append(card(state.extraction ? "Extraction available" : "Next: extract the patient story", state.extraction ? "Extracted pages and observations are available in the Extracted data tab. Each observation retains its source page and quote." : "This document is waiting for the extraction integration. No clinical information has been inferred. Refresh after your team submits results.", state.extraction ? "Results received" : "Awaiting extraction", state.extraction ? "success" : "pending"));
-  if (document.error) overview.append(card("Processing notice", document.error, "Needs attention", "pending"));
+  overview.append(metrics, card("Your source is received", "The original PDF is stored in this workspace and available to download.", "Upload complete", "success"));
+  const next = card(state.extraction ? "The patient story, with its sources" : "Next up: extraction", state.extraction ? "Explore saved observations and jump straight to the page behind each finding." : state.capabilities.extraction === true ? "Extract this PDF's text and source-linked observations. This local step does not call Claude or generate clinical recommendations." : "Your document is waiting for the extraction workflow. No clinical information has been inferred. Refresh after your team submits results.", state.extraction ? "Extraction received" : "Awaiting extraction", state.extraction ? "success" : "pending");
+  if (state.extraction) {
+    const action = node("button", "secondary-button", "Explore extracted data");
+    action.type = "button";
+    action.addEventListener("click", () => selectTab("extraction", true));
+    next.append(action);
+  }
+  next.append(extractionActions());
+  if (state.extraction && state.capabilities.extraction === true) next.append(node("p", "small muted", "Re-extraction replaces saved extraction and clears previous guideline matching results."));
+  overview.append(next);
+  if (state.matching) {
+    const count = state.matching.recommendations.filter((entry) => entry.critical).length;
+    overview.append(card("Guideline results received", count ? `${count} critical recommendation${count === 1 ? " requires" : "s require"} clinical review. Open Evidence & recommendations to inspect supporting sources.` : "Open Evidence & recommendations to review the matching results and cited sources.", count ? "Clinical review pending" : "Evidence available", count ? "critical" : "success"));
+  }
+  if (item.error) overview.append(card("Processing notice", item.error, "Needs attention", "pending"));
   renderExtraction();
   renderMatching();
+  updateExtractionControls();
+}
+
+function jumpToSource(pageNumber) {
+  selectTab("extraction");
+  const detail = $(`source-page-${pageNumber}`);
+  if (!detail) return;
+  detail.open = true;
+  detail.classList.add("highlight-source");
+  detail.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
+  detail.querySelector("summary").focus({ preventScroll: true });
+  setTimeout(() => detail.classList.remove("highlight-source"), 2200);
 }
 
 function renderExtraction() {
   const panel = $("panel-extraction");
   const extraction = state.extraction;
   if (!extraction) {
-    panel.append(card("The details will appear here", "When extraction is connected, this view will show the document’s text and structured observations, with source references.", "Awaiting extraction", "pending"));
+    const empty = card("The details will appear here", state.capabilities.extraction === true ? "Choose Extract PDF to read this document locally and save its source-linked results. Scanned pages that need OCR are reported explicitly." : "Saved text, structured observations and exact source references will appear when extraction results arrive.", "Awaiting extraction", "pending");
+    empty.append(extractionActions());
+    panel.append(empty);
     return;
   }
+  const tools = card("Keep a reusable copy", "Download the full extraction artifact, including the available page text, tables, metadata and structured fields.");
+  tools.append(extractionActions());
+  if (state.capabilities.extraction === true) tools.append(node("p", "small muted", "Re-extracting replaces these saved results and clears earlier guideline matches."));
+  panel.append(tools);
   if (extraction.warnings?.length) {
-    const warnings = card("Extraction notes", "Review these notes before using the extracted information.", "Review needed", "pending");
+    const warnings = card("Before you use these results", "Review the extraction notes below.", "Review needed", "pending");
     for (const warning of extraction.warnings) warnings.append(node("p", "", warning));
     panel.append(warnings);
   }
-  const observations = card("Structured observations", extraction.observations.length ? "Values as supplied by the extraction workflow." : "No structured observations were included in this extraction.");
+  const observations = card("Structured observations", extraction.observations.length ? "Values supplied by the extraction workflow. Follow a source to see the original extracted text." : "No structured observations were included in this extraction.");
   for (const item of extraction.observations) {
     const row = node("div", "observation-row");
     const heading = node("div", "observation-heading");
     heading.append(node("strong", "", item.name), node("span", "", `${item.value}${item.unit ? ` ${item.unit}` : ""}`));
-    row.append(heading, node("blockquote", "source-quote", `Page ${item.source_page} · “${item.source_quote}”`));
+    const jump = node("button", "source-jump", `View source · Page ${item.source_page} ↗`);
+    jump.type = "button";
+    jump.dataset.sourcePage = String(item.source_page);
+    jump.addEventListener("click", () => jumpToSource(item.source_page));
+    row.append(heading, node("blockquote", "source-quote", `“${item.source_quote}”`), jump);
     observations.append(row);
   }
   panel.append(observations);
   for (const page of extraction.pages) {
     const detail = node("details", "page-details");
+    detail.id = `source-page-${page.page}`;
     detail.append(node("summary", "", `Page ${page.page} · Extracted text`), node("pre", "source-text", page.text || "No text was supplied for this page."));
     panel.append(detail);
   }
 }
 
 function safeUrl(value) {
-  try {
-    const url = new URL(value);
-    return ["https:", "http:"].includes(url.protocol) ? url.href : null;
-  } catch {
-    return null;
-  }
+  try { const url = new URL(value); return ["https:", "http:"].includes(url.protocol) ? url.href : null; } catch { return null; }
 }
 
 function renderMatching() {
   const panel = $("panel-matching");
   if (!state.matching) {
-    panel.append(card("Connect the evidence", "Your team’s guideline matching results will appear here after extraction. Critical recommendations remain pending clinical review.", "Awaiting guideline results", "pending"));
+    panel.append(card("Connect the evidence", "Your team's guideline results will appear here after extraction. Critical recommendations remain pending clinical review.", "Awaiting guideline results", "pending"));
     return;
   }
-  if (!state.matching.recommendations.length) {
-    panel.append(card("No recommendations supplied", "The matching workflow returned no recommendations. This does not establish that all preventive care is up to date.", "Results received", "success"));
-  }
+  if (!state.matching.recommendations.length) panel.append(card("No recommendations supplied", "The matching workflow returned no recommendations. This does not establish that all preventive care is up to date.", "Results received", "success"));
   for (const recommendation of state.matching.recommendations) {
     const result = card(recommendation.title, recommendation.rationale, recommendation.critical ? "Critical · Clinical review pending" : "Non-critical · Informational", recommendation.critical ? "critical" : "success");
     const evidence = node("ul", "evidence-list");
@@ -273,15 +416,79 @@ function renderMatching() {
       const url = source.source_url && safeUrl(source.source_url);
       if (url) {
         const link = node("a", "", "View guideline source ↗");
-        link.href = url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
+        Object.assign(link, { href: url, target: "_blank", rel: "noopener noreferrer" });
         item.append(link);
       }
       evidence.append(item);
     }
     result.append(evidence);
     panel.append(result);
+  }
+}
+
+async function extractDocument() {
+  const selected = state.selected;
+  if (!selected || !state.connected || state.capabilities.extraction !== true || state.extractionJob || state.loadingSelection || state.deleting) return;
+  const job = { documentId: selected.id, filename: selected.filename, session: state.sessionVersion, controller: new AbortController() };
+  state.extractionJob = job;
+  resetChat();
+  setConnection(true, "Connected");
+  showNotice(`Extracting “${job.filename}”. You can keep browsing other documents.`, "info");
+  try {
+    await request(`/documents/${encodeURIComponent(job.documentId)}/extract`, { method: "POST", controller: job.controller });
+    if (job.session !== state.sessionVersion || state.extractionJob !== job) return;
+    let loaded = true;
+    if (state.selected?.id === job.documentId) {
+      selectTab("extraction");
+      loaded = await selectDocument(job.documentId);
+    } else {
+      const updated = await request(`/documents/${encodeURIComponent(job.documentId)}`);
+      if (job.session !== state.sessionVersion || state.extractionJob !== job) return;
+      state.documents = state.documents.map((item) => item.id === job.documentId ? updated : item);
+      renderDocuments();
+    }
+    if (job.session !== state.sessionVersion || state.extractionJob !== job) return;
+    showNotice(loaded ? `Extraction saved for “${job.filename}”. Review its warnings and source text before using the observations. Previous guideline matches have been cleared.` : `Extraction saved for “${job.filename}”, but its displayed results were not refreshed. Select the document and use Refresh before continuing.`, loaded ? "success" : "info");
+  } catch (error) {
+    if (job.session !== state.sessionVersion || state.extractionJob !== job || error.cancelled) return;
+    if (error.status === 401 || error.status === 403) reportError(error);
+    else showNotice(`Extraction for “${job.filename}” was not confirmed. ${friendlyError(error)} Refresh the document before retrying.`);
+  } finally {
+    if (job.session === state.sessionVersion && state.extractionJob === job) {
+      state.extractionJob = null;
+      setConnection(state.connected, $("connection-label").textContent);
+    }
+  }
+}
+
+async function downloadExtractedJson() {
+  const selected = state.selected;
+  if (!selected || !state.extraction || !state.connected || state.artifactDownload || selectedDocumentExtracting()) return;
+  const download = { documentId: selected.id, filename: selected.filename, session: state.sessionVersion };
+  state.artifactDownload = download;
+  updateExtractionControls();
+  try {
+    const artifact = await request(`/documents/${encodeURIComponent(download.documentId)}/artifact`);
+    if (download.session !== state.sessionVersion || state.artifactDownload !== download) return;
+    const stem = download.filename.replace(/\.pdf$/i, "").replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").trim().slice(0, 120) || "document";
+    const blob = new Blob([JSON.stringify(artifact, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = node("a");
+    link.href = url;
+    link.download = `${stem}.extracted.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+    if (download.session !== state.sessionVersion || state.artifactDownload !== download || error.cancelled) return;
+    if (error.status === 404) showNotice(state.capabilities.extraction === true ? "Full JSON is not available for this saved extraction. If an external worker supplied it, choose Re-extract PDF to create a local artifact." : "Full JSON is not available for this saved extraction. Ask the extraction worker for its full artifact, or enable local PDF extraction.");
+    else reportError(error);
+  } finally {
+    if (download.session === state.sessionVersion && state.artifactDownload === download) {
+      state.artifactDownload = null;
+      updateExtractionControls();
+    }
   }
 }
 
@@ -298,82 +505,168 @@ function selectTab(name, focus = false) {
 }
 
 async function refreshDocuments() {
+  if (!state.connected || state.refreshing || state.uploading) return;
   const session = state.sessionVersion;
+  const selection = state.selectionVersion;
+  state.refreshing = true;
+  setConnection(true, "Connected");
   $("refresh-button").disabled = true;
-  showNotice();
+  $("refresh-button").textContent = "Refreshing...";
   try {
     const payload = await request("/documents");
     if (session !== state.sessionVersion) return;
     state.documents = payload.documents;
-    if (state.selected && state.documents.some((item) => item.id === state.selected.id)) await selectDocument(state.selected.id);
-    else if (state.documents.length) await selectDocument(state.documents[0].id);
-    else {
+    if (selection === state.selectionVersion) {
+      if (state.selected && state.documents.some((item) => item.id === state.selected.id)) await selectDocument(state.selected.id);
+      else if (state.documents.length) await selectDocument(state.documents[0].id);
+      else {
+        state.selected = null;
+        state.extraction = null;
+        state.matching = null;
+        state.selectionVersion += 1;
+        resetChat();
+        renderSelected();
+      }
+    }
+    renderDocuments();
+  } catch (error) { if (session === state.sessionVersion) reportError(error); }
+  finally {
+    if (session === state.sessionVersion) {
+      state.refreshing = false;
+      setConnection(state.connected, $("connection-label").textContent);
+      $("refresh-button").textContent = "Refresh";
+    }
+  }
+}
+
+function renderQueue() {
+  const queue = $("upload-queue");
+  queue.replaceChildren();
+  const finished = state.queue.filter((item) => ["success", "error", "cancelled"].includes(item.status)).length;
+  const success = state.queue.filter((item) => item.status === "success").length;
+  const failed = state.queue.filter((item) => item.status === "error").length;
+  const cancelled = state.queue.filter((item) => item.status === "cancelled").length;
+  $("upload-progress").max = Math.max(1, state.queue.length);
+  $("upload-progress").value = finished;
+  $("upload-progress").hidden = !state.queue.length;
+  $("upload-summary").textContent = !state.queue.length ? "" : state.uploading ? `${finished} of ${state.queue.length} processed · ${success} uploaded` : `${success} uploaded${failed ? ` · ${failed} failed` : ""}${cancelled ? ` · ${cancelled} cancelled` : ""}`;
+  $("cancel-queue-button").hidden = !state.queue.some((item) => item.status === "pending");
+  $("drop-zone").classList.toggle("busy", state.uploading);
+  for (const item of state.queue) {
+    const row = node("div", "queue-item");
+    row.dataset.state = item.status;
+    const label = { pending: "Waiting", uploading: "Uploading...", success: "Uploaded · awaiting extraction", error: item.error || "Upload failed", cancelled: "Cancelled before upload" }[item.status];
+    row.append(node("span", "queue-name", item.name), node("span", "queue-state", label));
+    queue.append(row);
+  }
+}
+
+async function uploadFiles(files) {
+  const chosen = [...files];
+  if (!chosen.length || !state.connected) return;
+  if (state.refreshing) { showNotice("The library is refreshing. Add files when it finishes.", "info"); return; }
+  if (state.uploading) { showNotice("A batch is already uploading. Add more files when it finishes.", "info"); return; }
+  if (chosen.length > 20) { showNotice("Choose up to 20 PDFs per batch. No files from this selection were uploaded."); return; }
+  const session = state.sessionVersion;
+  const selection = state.selectionVersion;
+  state.queue = chosen.map((file) => ({ file, name: file.name, status: "pending", error: "" }));
+  state.uploading = true;
+  $("file-input").value = "";
+  $("upload-status").textContent = "Uploading one file at a time. Extraction will follow separately.";
+  showNotice();
+  renderQueue();
+  setConnection(true, "Connected");
+  let lastUploaded = null;
+  for (const item of state.queue) {
+    if (session !== state.sessionVersion) return;
+    if (item.status !== "pending") continue;
+    if (!item.file.name.toLowerCase().endsWith(".pdf") || !item.file.size) {
+      item.status = "error";
+      item.error = item.file.size ? "Not a PDF. Choose a .pdf file." : "This file is empty.";
+      item.file = null;
+      renderQueue();
+      continue;
+    }
+    item.status = "uploading";
+    renderQueue();
+    const data = new FormData();
+    data.append("file", item.file);
+    try {
+      const uploaded = await request("/documents", { method: "POST", body: data });
+      if (session !== state.sessionVersion) return;
+      item.status = "success";
+      state.documents = [uploaded, ...state.documents.filter((entry) => entry.id !== uploaded.id)];
+      lastUploaded = uploaded;
+      renderDocuments();
+    } catch (error) {
+      if (session !== state.sessionVersion) return;
+      item.status = "error";
+      item.error = friendlyError(error);
+      if (error.status === 401 || error.status === 403) { reportError(error); return; }
+    } finally {
+      item.file = null;
+      if (session === state.sessionVersion) renderQueue();
+    }
+  }
+  if (session !== state.sessionVersion) return;
+  state.uploading = false;
+  renderQueue();
+  setConnection(true, "Connected");
+  $("upload-status").textContent = "Batch finished. Successful uploads are awaiting extraction.";
+  if (lastUploaded && selection === state.selectionVersion) { selectTab("overview"); await selectDocument(lastUploaded.id); }
+}
+
+function cancelPendingUploads() {
+  for (const item of state.queue) if (item.status === "pending") { item.status = "cancelled"; item.file = null; }
+  renderQueue();
+  $("upload-status").textContent = "Pending files cancelled. The current upload will finish.";
+}
+
+function openDeleteDialog() {
+  if (!state.selected || state.deleting || selectedDocumentExtracting()) return;
+  state.pendingDelete = { id: state.selected.id, filename: state.selected.filename };
+  $("delete-filename").textContent = state.selected.filename;
+  $("confirm-delete-button").disabled = false;
+  $("confirm-delete-button").textContent = "Delete document";
+  $("delete-dialog").showModal();
+  $("cancel-delete-button").focus();
+}
+
+async function deleteDocument() {
+  const selected = state.pendingDelete;
+  if (!selected || state.deleting || !state.connected) return;
+  const session = state.sessionVersion;
+  state.deleting = true;
+  $("confirm-delete-button").disabled = true;
+  $("confirm-delete-button").textContent = "Deleting...";
+  $("cancel-delete-button").disabled = true;
+  try {
+    await request(`/documents/${encodeURIComponent(selected.id)}`, { method: "DELETE" });
+    if (session !== state.sessionVersion) return;
+    state.documents = state.documents.filter((item) => item.id !== selected.id);
+    $("delete-dialog").close();
+    state.pendingDelete = null;
+    if (state.selected?.id === selected.id) {
       state.selected = null;
       state.extraction = null;
       state.matching = null;
       state.selectionVersion += 1;
+      resetChat();
       renderSelected();
+      if (state.documents.length) await selectDocument(state.documents[0].id, true);
     }
     renderDocuments();
+    showNotice(`“${selected.filename}” and its saved results were deleted.`, "success");
   } catch (error) {
-    if (session === state.sessionVersion) showNotice(friendlyError(error));
+    if (session === state.sessionVersion) { $("delete-dialog").close(); reportError(error); }
   } finally {
-    $("refresh-button").disabled = !state.connected;
-  }
-}
-
-async function uploadFile(file) {
-  if (!file || state.uploading || !state.connected) return;
-  if (!file.name.toLowerCase().endsWith(".pdf")) {
-    showNotice("Choose a PDF document to upload.");
-    return;
-  }
-  if (!file.size) {
-    showNotice("This file is empty. Choose a PDF with content.");
-    return;
-  }
-  const session = state.sessionVersion;
-  state.uploading = true;
-  $("drop-zone").classList.add("busy");
-  $("file-input").disabled = true;
-  $("welcome-upload").disabled = true;
-  $("upload-status").textContent = "Uploading document…";
-  showNotice();
-  const data = new FormData();
-  data.append("file", file);
-  try {
-    const document = await request("/documents", { method: "POST", body: data });
-    if (session !== state.sessionVersion) return;
-    state.documents.unshift(document);
-    $("upload-status").textContent = "Uploaded. Ready for the extraction workflow.";
-    selectTab("overview");
-    await selectDocument(document.id);
-  } catch (error) {
-    if (session !== state.sessionVersion) return;
-    $("upload-status").textContent = "Upload was not confirmed.";
-    showNotice(friendlyError(error));
-  } finally {
-    state.uploading = false;
-    $("drop-zone").classList.remove("busy");
-    $("file-input").disabled = !state.connected;
-    $("welcome-upload").disabled = !state.connected;
-    $("file-input").value = "";
-  }
-}
-
-async function deleteDocument() {
-  const selected = state.selected;
-  if (!selected || !window.confirm(`Delete “${selected.filename}” and its saved extraction and matching results?`)) return;
-  const session = state.sessionVersion;
-  $("delete-button").disabled = true;
-  try {
-    await request(`/documents/${encodeURIComponent(selected.id)}`, { method: "DELETE" });
-    if (session !== state.sessionVersion) return;
-    await refreshDocuments();
-  } catch (error) {
-    if (session === state.sessionVersion) showNotice(friendlyError(error));
-  } finally {
-    $("delete-button").disabled = false;
+    if (session === state.sessionVersion) {
+      state.deleting = false;
+      $("cancel-delete-button").disabled = false;
+      $("confirm-delete-button").disabled = false;
+      $("confirm-delete-button").textContent = "Delete document";
+      setConnection(state.connected, $("connection-label").textContent);
+    }
   }
 }
 
@@ -381,7 +674,9 @@ async function downloadDocument() {
   const selected = state.selected;
   if (!selected) return;
   const session = state.sessionVersion;
+  const selection = state.selectionVersion;
   $("download-button").disabled = true;
+  $("download-button").textContent = "Preparing...";
   try {
     const blob = await request(`/documents/${encodeURIComponent(selected.id)}/file`, { asBlob: true });
     if (session !== state.sessionVersion) return;
@@ -393,17 +688,26 @@ async function downloadDocument() {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-  } catch (error) {
-    if (session === state.sessionVersion) showNotice(friendlyError(error));
-  } finally {
-    $("download-button").disabled = false;
+  } catch (error) { if (session === state.sessionVersion) reportError(error); }
+  finally {
+    if (session === state.sessionVersion && selection === state.selectionVersion) $("download-button").disabled = !state.connected;
+    $("download-button").textContent = "Download PDF";
   }
 }
 
 function addMessage(role, text, label) {
   $("chat-messages").querySelector(".assistant-intro")?.remove();
   const message = node("div", `chat-message ${role}`);
-  message.append(node("span", "message-label", label), node("span", "", text));
+  message.append(node("span", "message-label", label), node("span", "message-body", text));
+  if (role === "assistant") {
+    const copy = node("button", "message-copy", "Copy answer");
+    copy.type = "button";
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(text); copy.textContent = "Copied"; }
+      catch { copy.textContent = "Select the answer to copy"; }
+    });
+    message.append(copy);
+  }
   $("chat-messages").append(message);
   $("chat-messages").scrollTop = $("chat-messages").scrollHeight;
   return message;
@@ -412,34 +716,42 @@ function addMessage(role, text, label) {
 async function sendMessage(event) {
   event.preventDefault();
   const message = $("chat-input").value.trim();
-  if (!message || state.chatting || !state.connected || !claudeConfigured()) return;
+  if (!message || state.chatting || state.loadingSelection || selectedDocumentExtracting() || !state.connected || !claudeConfigured()) return;
   const session = state.sessionVersion;
+  const selection = state.selectionVersion;
+  const version = ++state.chatVersion;
   const contextId = state.extraction ? state.selected?.id : null;
-  const contextName = contextId ? state.selected.filename : "No document context";
+  const contextName = contextId ? state.selected.filename : "General question · no PDF attached";
+  const controller = new AbortController();
+  state.chatController = controller;
   state.chatting = true;
-  updateChatAvailability();
   addMessage("user", message, `YOU · ${contextName}`);
   $("chat-input").value = "";
-  const pending = addMessage("pending", "Reading your question…", "MO");
+  const pending = addMessage("pending", "Reading your question...", "MO");
+  updateChatAvailability();
   try {
-    const response = await request("/agent/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, document_id: contextId }) });
-    if (session !== state.sessionVersion) return;
+    const response = await request("/agent/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, document_id: contextId }), controller });
+    if (session !== state.sessionVersion || selection !== state.selectionVersion || version !== state.chatVersion) return;
     pending.remove();
-    addMessage("assistant", response.reply, "MO · CLAUDE");
+    addMessage("assistant", response.reply, `MO · ${contextId ? "DOCUMENT ANSWER" : "GENERAL ANSWER"}`);
   } catch (error) {
-    if (session !== state.sessionVersion) return;
+    if (session !== state.sessionVersion || selection !== state.selectionVersion || version !== state.chatVersion || error.cancelled) return;
     pending.remove();
-    addMessage("error", friendlyError(error), "MESSAGE NOT COMPLETED");
-    $("chat-input").value = message;
+    if (error.status === 401 || error.status === 403) reportError(error);
+    else { addMessage("error", friendlyError(error), "MESSAGE NOT COMPLETED"); $("chat-input").value = message; }
   } finally {
-    state.chatting = false;
-    updateChatAvailability();
-    if (session === state.sessionVersion) $("chat-input").focus();
+    if (session === state.sessionVersion && version === state.chatVersion) {
+      state.chatting = false;
+      state.chatController = null;
+      updateChatAvailability();
+      if (!$("chat-input").disabled) $("chat-input").focus({ preventScroll: true });
+    }
   }
 }
 
 $("connection-button").addEventListener("click", () => $("connection-dialog").showModal());
 $("close-connection").addEventListener("click", () => $("connection-dialog").close());
+$("retry-connection-button").addEventListener("click", () => { $("connection-dialog").close(); connect(); });
 $("connection-form").addEventListener("submit", (event) => {
   event.preventDefault();
   state.token = $("api-token").value.trim();
@@ -450,27 +762,35 @@ $("connection-form").addEventListener("submit", (event) => {
 $("disconnect-button").addEventListener("click", () => {
   state.sessionVersion += 1;
   state.token = "";
+  state.connecting = false;
   $("api-token").value = "";
   clearWorkspace();
   setConnection(false, "Connect workspace");
-  $("extract-status").textContent = "Awaiting integration";
-  $("match-status").textContent = "Awaiting integration";
-  $("upload-status").textContent = "";
   showNotice();
   $("connection-dialog").close();
 });
-$("file-input").addEventListener("change", (event) => uploadFile(event.target.files[0]));
+$("dismiss-notice").addEventListener("click", () => showNotice());
+$("document-search").addEventListener("input", renderDocuments);
+$("document-filter").addEventListener("change", renderDocuments);
+$("clear-search-button").addEventListener("click", () => { $("document-search").value = ""; $("document-filter").value = "all"; renderDocuments(); $("document-search").focus(); });
+$("file-input").addEventListener("change", (event) => uploadFiles(event.target.files));
 $("welcome-upload").addEventListener("click", () => $("file-input").click());
 $("refresh-button").addEventListener("click", refreshDocuments);
-$("delete-button").addEventListener("click", deleteDocument);
+$("cancel-queue-button").addEventListener("click", cancelPendingUploads);
+$("delete-button").addEventListener("click", openDeleteDialog);
+$("cancel-delete-button").addEventListener("click", () => $("delete-dialog").close());
+$("confirm-delete-button").addEventListener("click", deleteDocument);
+$("delete-dialog").addEventListener("cancel", (event) => { if (state.deleting) event.preventDefault(); });
+$("delete-dialog").addEventListener("close", () => { if (!state.deleting) state.pendingDelete = null; });
 $("download-button").addEventListener("click", downloadDocument);
 $("chat-form").addEventListener("submit", sendMessage);
+$("chat-input").addEventListener("input", updateChatAvailability);
+$("clear-chat-button").addEventListener("click", () => { resetChat(); if (!$("chat-input").disabled) $("chat-input").focus(); });
 $("chat-input").addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && !event.shiftKey) {
-    event.preventDefault();
-    $("chat-form").requestSubmit();
-  }
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); $("chat-form").requestSubmit(); }
 });
+for (const button of document.querySelectorAll(".prompt-button")) button.addEventListener("click", () => { $("chat-input").value = button.dataset.prompt; updateChatAvailability(); $("chat-input").focus(); });
+for (const button of document.querySelectorAll("[data-panel-switch]")) button.addEventListener("click", () => switchPanel(button.dataset.panelSwitch));
 for (const tab of document.querySelectorAll("[data-tab]")) {
   tab.addEventListener("click", () => selectTab(tab.dataset.tab));
   tab.addEventListener("keydown", (event) => {
@@ -483,19 +803,24 @@ for (const tab of document.querySelectorAll("[data-tab]")) {
     }
   });
 }
-for (const name of ["dragenter", "dragover"]) $("drop-zone").addEventListener(name, (event) => {
+$("document-list").addEventListener("keydown", (event) => {
+  if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+  const buttons = [...$("document-list").querySelectorAll(".document-card")];
+  const index = buttons.indexOf(document.activeElement);
+  if (index < 0) return;
   event.preventDefault();
-  if (state.connected) $("drop-zone").classList.add("drag-over");
+  const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : (index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
+  buttons[next].focus();
 });
-for (const name of ["dragleave", "drop"]) $("drop-zone").addEventListener(name, (event) => {
-  event.preventDefault();
-  $("drop-zone").classList.remove("drag-over");
+document.addEventListener("keydown", (event) => {
+  if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !document.querySelector("dialog[open]") && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) { event.preventDefault(); switchPanel("documents", true); }
 });
-$("drop-zone").addEventListener("drop", (event) => {
-  if (event.dataTransfer.files.length > 1) {
-    showNotice("Add one PDF at a time so each document can be tracked separately.");
-    return;
-  }
-  uploadFile(event.dataTransfer.files[0]);
+$("drop-zone").addEventListener("keydown", (event) => {
+  if (event.target === $("drop-zone") && ["Enter", " "].includes(event.key)) { event.preventDefault(); if (state.connected && !state.uploading) $("file-input").click(); }
 });
+for (const name of ["dragenter", "dragover"]) $("drop-zone").addEventListener(name, (event) => { event.preventDefault(); if (state.connected && !state.uploading) $("drop-zone").classList.add("drag-over"); });
+for (const name of ["dragleave", "drop"]) $("drop-zone").addEventListener(name, (event) => { event.preventDefault(); $("drop-zone").classList.remove("drag-over"); });
+$("drop-zone").addEventListener("drop", (event) => uploadFiles(event.dataTransfer.files));
+switchPanel(document.body.dataset.mobilePanel || "workspace");
+selectTab("overview");
 connect();

@@ -7,12 +7,13 @@ Team repository: [Aws-Alan-Qovery-Hackathon---Doctineers](https://github.com/abd
 ## Ready in this foundation
 
 - PDF intake, authenticated original-file retrieval and document deletion.
-- Validated extraction submissions with page-level evidence and source quotes.
+- Local PDF extraction with complete page text, layout, tables, narrative sections and evidence-linked measurements, plus validated external extraction submissions.
+- Recursive, repeatable batch ingestion and full JSON/text exports with a dated patient timeline.
 - Guideline-matching submissions with evidence and mandatory pending review for critical recommendations.
 - An agent workspace that displays actual API state and calls Claude through the hackathon gateway or directly through Amazon Bedrock.
 - Docker, persistent local storage, health endpoints and AWS/Qovery deployment instructions.
 
-PDF extraction, clinical eligibility rules, guideline retrieval and clinician approval are integration work. An uploaded document remains awaiting extraction until a worker submits a result. Model configuration alone does not establish working provider access.
+Clinical eligibility rules, guideline retrieval and clinician approval remain team integration work. Uploaded PDFs can be extracted locally from the workspace or API. Scanned pages are explicitly flagged for OCR or review; this parser does not perform OCR. Model configuration alone does not establish working provider access.
 
 ## Run locally
 
@@ -36,11 +37,23 @@ The [integration contract](docs/integration-contract.md) is the shared interface
 
 1. Upload a PDF with `POST /api/v1/documents`, multipart field `file`.
 2. Retrieve its bytes with `GET /api/v1/documents/{id}/file`.
-3. Submit the extracted pages and observations to `PUT /api/v1/documents/{id}/extraction`.
+3. Run local extraction with `POST /api/v1/documents/{id}/extract`, or submit an external worker's pages and observations to `PUT /api/v1/documents/{id}/extraction`. Retrieve full local-parser output with `GET /api/v1/documents/{id}/artifact`.
 4. Submit guideline recommendations to `PUT /api/v1/documents/{id}/matching`, following the current extraction version requirements in the contract.
 5. Refresh the agent workspace to see stored results. Critical recommendations remain pending clinical review.
 
 All `/api/v1` endpoints use the configured bearer token. Worker credentials belong on the worker/server side. This prototype has a shared workspace token, not individual patient accounts or clinician permissions.
+
+## Extract the demo corpus
+
+The supplied PDFs stay under ignored local storage. Run this from the repository root to register and extract them without modifying the originals:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/ingest_documents.py --input data/documents/claire_45yo_20_pdfs/pdfs --output output/extraction --data-dir data
+```
+
+Identical PDFs reuse their existing document IDs on subsequent runs. `output/extraction/corpus.json` contains full per-document artifacts, `profile.json` groups reports by evidenced patient identity and date of birth, and `documents/` contains individual JSON and text exports. Historical measurements and report/collection dates remain separate. These exports and PDFs are excluded from Git and Docker.
+
+The [extraction contract](docs/extraction-contract.md) describes the reusable fields and provenance. Full source text is preserved even when a narrative fact is not normalized into a structured field; structured measurements cover recognized table layouts. The parser performs no guideline matching or clinical calculations.
 
 ## Enable Claude through the hackathon gateway
 
@@ -63,12 +76,22 @@ The adapter uses [Amazon Bedrock Converse](https://docs.aws.amazon.com/bedrock/l
 node --check web/app.js
 ```
 
-The tests use temporary document storage and mocked model-provider transports. They do not validate live gateway/AWS access or clinical extraction accuracy. Container verification requires Docker; see the [deployment guide](docs/deployment.md) for build/run commands, Qovery settings and required target configuration.
+The tests use temporary document storage, generated PDF fixtures and mocked model-provider transports. Corpus checks also validate the supplied demo PDFs when present, without using their manifest as an extraction source. Tests do not establish general clinical extraction accuracy or live gateway/AWS access. Container verification requires Docker; see the [deployment guide](docs/deployment.md) for build/run commands, Qovery settings and required target configuration.
+
+The optional browser suite exercises the document workspace on desktop and mobile with intercepted synthetic API responses. Start the local application in another terminal, then run:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-ui.txt
+$env:MO_RUN_UI_TESTS='1'
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_ui.py -v
+```
+
+The suite uses installed Microsoft Edge on Windows when available. Set `MO_UI_BROWSER_EXECUTABLE` to another Chromium browser executable, or install Playwright Chromium using `.\.venv\Scripts\python.exe -m playwright install chromium`. Use `MO_UI_BASE_URL` to target a different local server. Without the explicit opt-in, ordinary test discovery skips browser tests. Screenshots are saved under the ignored `output/ui-qa/` directory; no test calls reach the real document store or model gateway.
 
 ## Storage and deployment
 
 Run one process and one replica with persistent `DATA_DIR`. Replacing extraction invalidates existing guideline results. Deleting a document removes its original PDF and saved results. The repository and Docker build ignore uploaded documents, secrets and generated data.
 
-The deployment target is the provided [Qovery organization](https://console.qovery.com/organization/ce33faa5-2aec-4d8b-b828-a0db95a02e78/overview) on AWS. Deployment files are prepared; no cloud resources have been created. Use the team's repository above with the root Dockerfile. The project still needs an authenticated Qovery session and selected cluster/project/environment. Live gateway inference has passed locally and must be checked again from the deployed service. Direct AWS model credentials are only needed if selecting Bedrock instead of the supplied gateway.
+The deployment target is the provided [Qovery organization](https://console.qovery.com/organization/ce33faa5-2aec-4d8b-b828-a0db95a02e78/overview) on AWS. Authenticated discovery confirmed team-Doctineers / Firstbuild / Hackathon Cluster 1 in eu-west-3. Deployment files are prepared; no cloud resources have been created. Use the team's repository above with the root Dockerfile. Live gateway inference has passed locally and must be checked again from the deployed service. Direct AWS model credentials are only needed if selecting Bedrock instead of the supplied gateway. The [hackathon checklist](docs/hackathon-checklist.md) tracks deployment, Claude and PR-preview evidence; Thryve is excluded.
 
 The [worklog](worklog.md) tracks current ownership, decisions, checks and unfinished work.

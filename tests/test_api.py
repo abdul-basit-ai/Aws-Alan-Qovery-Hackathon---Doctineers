@@ -59,7 +59,7 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(self.client.get(path).status_code, 401)
             self.assertEqual(self.client.get(path, headers={"Authorization": "Bearer wrong"}).status_code, 401)
         response = self.client.get("/api/v1/capabilities", headers=self.headers)
-        self.assertEqual(response.json(), {"extraction": False, "matching": False, "bedrock": False, "claude": False, "llm_provider": "bedrock"})
+        self.assertEqual(response.json(), {"extraction": True, "matching": False, "bedrock": False, "claude": False, "llm_provider": "bedrock"})
         self.assertEqual(response.headers["cache-control"], "no-store")
 
     def test_upload_round_trip_and_download_auth(self):
@@ -200,7 +200,7 @@ class ApiTests(unittest.TestCase):
             response = self.client.get("/api/v1/capabilities", headers=self.headers)
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json(), {
-                "extraction": False, "matching": False, "bedrock": False, "claude": True, "llm_provider": "gateway",
+                "extraction": True, "matching": False, "bedrock": False, "claude": True, "llm_provider": "gateway",
             })
             self.assertNotIn(configuration["GATEWAY_API_KEY"], response.text)
             self.assertNotIn(configuration["GATEWAY_BASE_URL"], response.text)

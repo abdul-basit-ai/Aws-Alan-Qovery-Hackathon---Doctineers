@@ -10,13 +10,15 @@ The app is a single FastAPI service started with `uvicorn app.main:app --host 0.
 
 - `GET /health/live`: process health.
 - `GET /health/ready`: storage readiness.
-- `GET /api/v1/capabilities`: authenticated feature configuration; `extraction` and `matching` initially false, `claude` indicates the selected provider is configured, `llm_provider` names that provider, and legacy `bedrock` is true only for configured direct Bedrock mode. Configuration is not proof of model access. Credentials and gateway URLs are never returned.
+- `GET /api/v1/capabilities`: authenticated feature configuration; `extraction` indicates the local parser is installed, `matching` remains false, `claude` indicates the selected provider is configured, `llm_provider` names that provider, and legacy `bedrock` is true only for configured direct Bedrock mode. Configuration is not proof of model access. Credentials and gateway URLs are never returned.
 - `POST /api/v1/documents`: multipart field `file`, PDF only; return a document object with `id`, `filename`, `size_bytes`, `status`, `created_at`, `page_count` nullable, `error` nullable. Initial status `awaiting_extraction`. Validate file signature and size, store under a generated ID.
 - `GET /api/v1/documents`: returns `{documents: [...]}`.
 - `GET /api/v1/documents/{id}`: document object.
 - `GET /api/v1/documents/{id}/file`: authenticated original PDF download for extraction workers, returned as an attachment.
 - `DELETE /api/v1/documents/{id}`: delete document and dependent results; return 204.
 - `GET /api/v1/documents/{id}/extraction`: validated extraction or 404 when absent. Returns a strong quoted SHA-256 `ETag` header identifying the saved extraction content.
+- `POST /api/v1/documents/{id}/extract`: run the local parser against the saved original, atomically save the validated projection and full artifact, invalidate prior matching, and return extraction plus its `ETag`. No model call. Invalid/unreadable PDFs return an actionable 422; missing parser dependencies return 503.
+- `GET /api/v1/documents/{id}/artifact`: full local-parser JSON with raw/canonical/layout text, positioned words, tables, identity and dates with evidence, sections, measurements and quality notes. Returns 404 before local extraction or after an external extraction replacement. See the [extraction contract](extraction-contract.md).
 - `PUT /api/v1/documents/{id}/extraction`: accept extraction result from a worker and change document status to `extracted`. Schema: `{schema_version: "1.0", pages: [{page: 1, text: "..."}], observations: [{name: "...", value: "...", unit: null, source_page: 1, source_quote: "..."}], warnings: []}`. Require positive unique page numbers and observation source_page references to actual pages. The source quote must occur in that page after whitespace normalization. Replacing extraction invalidates matching results. Returns the new extraction `ETag` header.
 - `GET /api/v1/documents/{id}/matching`: validated matching result or 404.
 - `PUT /api/v1/documents/{id}/matching`: accept matching result only after extraction exists. Send `If-Match` with the exact quoted `ETag` of the extraction used for calculation. Missing header returns 428; changed extraction returns 412. Re-read the extraction and recalculate after a 412 instead of retrying stale results. Schema: `{schema_version: "1.0", recommendations: [{id: "...", title: "...", rationale: "...", critical: true, evidence: [{guideline_id: "...", citation: "...", source_url: null}]}]}`. Recommendation IDs must be unique and each recommendation needs at least one evidence item. All critical recommendations carry `review_status: "pending"` on API output; noncritical ones carry `review_status: "not_required"`. No approval endpoint in this phase.
@@ -32,7 +34,7 @@ The app is a single FastAPI service started with `uvicorn app.main:app --host 0.
 
 ## Boundaries
 
-No sample or generated clinical results are presented as real extraction. UI displays waiting states and worker integration instructions. Auth tokens remain only in page memory. Document content and credentials are excluded from source control, Docker build context and logs. The future extraction worker and matching team use these replaceable JSON contracts; no clinical rules are implemented here.
+No sample or generated clinical results are presented as real extraction. UI displays actual saved results and waiting states for missing integrations. Auth tokens remain only in page memory. Document content and credentials are excluded from source control, Docker build context and logs. Replacing extraction through an external worker also removes any stale rich artifact. The parser and matching team use these replaceable JSON contracts; no clinical rules are implemented here.
 
 ## Limits and errors
 

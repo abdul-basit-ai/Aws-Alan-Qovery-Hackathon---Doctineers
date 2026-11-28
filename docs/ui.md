@@ -1,27 +1,41 @@
-# Mo agent workspace
+# Mo document workspace
 
-The workspace is served by FastAPI at `/`. It uses local HTML, CSS and JavaScript with no frontend build step or third-party assets.
+The workspace is served by FastAPI at `/`. Local HTML, CSS and JavaScript provide the interface without a frontend build or external assets.
 
-## Workflow
+## Document workflow
 
-1. Open the app and use the connection button to enter `APP_API_TOKEN`. Local development without a configured token connects automatically.
-2. Upload one PDF using the document drop zone or file picker. The API validates the actual file and configured size limit. A successful upload is explicitly marked as awaiting extraction.
-3. Select a document to see its saved status, download its original PDF, or delete it and its results. Deletion requires confirmation.
-4. Use Refresh after a worker submits extraction or matching results. The extracted data view shows pages, observations, source quotes and extraction warnings. The evidence view shows recommendations and guideline sources.
-5. When Claude is configured, ask Mo a question. The composer identifies the selected provider as the hackathon gateway or Amazon Bedrock. Only the selected document’s saved extraction is included as context. If there is no extraction, the conversation explicitly identifies that no document context is attached. Each request is independent; visible chat history is not sent to the model.
+Connect using the workspace API token. It stays in page memory and is cleared on disconnect or reload. Local development without a configured token connects automatically. Connection settings offer an explicit retry; the interface does not poll or repeatedly call the model.
 
-Critical recommendations always display clinical review pending. The UI provides no approval action. A configured provider means the server has configuration, not that model access has been verified. Access is checked when a message is sent. Errors are shown without invented replacement responses.
+Select or drop up to 20 PDFs per batch. Files upload sequentially, with separate waiting, uploading, successful, failed and cancelled states. The progress indicator counts completed queue items, not extraction progress. Cancel pending files lets the current request finish. No automatic retry risks duplicating an upload after an uncertain network result; refresh to check the library first. Successful uploads remain explicitly awaiting extraction.
 
-## Integration
+Search by filename and filter by processing status. Filtering changes only the library view. Select a document to inspect its status, download its original PDF, or open the deletion confirmation dialog. Deletion removes the original and saved results only after explicit confirmation.
 
-All data comes from the endpoints in `docs/integration-contract.md`. The UI enables chat using the `claude` capability and labels it using `llm_provider`, which is `gateway` or `bedrock`. It falls back to the `bedrock` capability only when an older API omits the `claude` boolean. Document lists use `{documents: [...]}`, and API errors use `{detail: string | array}`. Gateway addresses and provider credentials remain server-side and never enter the browser. API source files and deployment files are owned by the other implementation lanes.
+When local extraction is available, choose **Extract PDF** from Overview or Extracted data. This explicit action reads the uploaded PDF locally; it does not call Claude or perform guideline matching. Review the resulting warnings, observations and source text. Pages that need OCR are reported rather than presented as successfully read. Each observation has a source-page button that opens and focuses the corresponding text.
 
-Static files are `/index.html`, `/styles.css` and `/app.js`. Requests use the same origin, carry the API bearer token in an authorization header and disable browser request caching. Download requests use authenticated fetch and temporary object URLs.
+Use **Download extracted JSON** to save the full extraction artifact, including available page text, tables, metadata and structured fields. Downloads use authenticated API requests and a sanitized filename. If an external worker supplied extraction without a full artifact, the UI explains that the artifact is unavailable and offers local re-extraction where enabled.
 
-The token, document results and conversation exist only in page memory. There are no localStorage, sessionStorage, analytics, external fonts or external scripts. API values are rendered with DOM text nodes. Guideline links accept only HTTP and HTTPS URLs and open with `noopener noreferrer`.
+**Re-extract PDF** replaces saved extraction and invalidates previous guideline matches. Only one extraction request can run in this tab at a time. While the selected document is extracting, its chat and deletion actions are disabled. You may browse another document; a late response cannot select it, replace its results or contribute the wrong chat context. Extraction errors preserve an explicit retry path. A timeout does not prove server-side failure: refresh before retrying.
 
-## Validation
+Refresh after an external worker submits results. Guideline results preserve supporting citations, safe source links and critical recommendations marked clinical review pending. The interface never approves recommendations or fabricates missing results. Servers without the extraction capability retain the honest waiting-for-integration views.
 
-Run `node --check web/app.js`. In the running app, check disconnected and connected states, upload rejection and success, document switching, extraction and matching results, refresh, authenticated download, deletion cancellation and confirmation, and configured/unconfigured chat for both providers. Test the layout at phone, tablet and desktop widths. Tab navigation supports left/right arrows and Home/End. API outcomes require the running backend; live Claude replies require working access to the selected provider.
+## Assistant workflow
 
-Implemented checks passed: JavaScript syntax, unique HTML IDs, resolution of all literal JavaScript DOM references, absence of inline scripts and styles, and HTTP 200 with correct MIME types for `/`, `/styles.css` and `/app.js` through FastAPI TestClient. Browser rendering and interactive visual checks remain unverified in this environment.
+The composer identifies its context and selected provider. An extracted document contributes its saved extraction. A selected PDF without extraction is explicitly excluded: the assistant stays in general mode and sends `document_id: null`. The original PDF is never silently included in a chat request.
+
+Suggested questions fill the composer and require an explicit send. Enter sends; Shift+Enter inserts a newline. Each question is independent; displayed conversation history is not submitted to the model. Answers can be copied as plain text. Clear conversation cancels the browser request and clears local messages; it cannot guarantee cancellation of a provider request already received by the server.
+
+Changing documents or refreshing selected results clears the displayed thread and invalidates any response from the previous context. A delayed answer cannot appear under another document. Disconnect also aborts outstanding browser requests and clears document content, the token and messages. Provider configuration is distinct from verified access; failures remain visible without simulated replies.
+
+## Navigation and accessibility
+
+Phone navigation switches between Documents, Workspace and Assistant. Desktop retains all three areas. Native modal dialogs support keyboard focus and Escape. Deletion initially focuses Cancel. Tabs support Left/Right and Home/End. Library buttons support Up/Down and Home/End; Enter opens the focused document. Press `/` outside a form or dialog to focus document search. Upload is available through a standard file input and keyboard-accessible drop area. Status changes and notices use live regions, and source jumps honor reduced-motion preferences.
+
+## Integration and privacy
+
+The API contract remains in `docs/integration-contract.md`. Capability `extraction` enables the explicit `POST /documents/{id}/extract` action. `GET /documents/{id}/artifact` supplies the downloadable full JSON. Capability `claude` independently controls assistant availability and `llm_provider` labels the gateway or direct Bedrock path; the older `bedrock` capability remains a compatibility fallback. Credentials and gateway URLs stay server-side. The browser keeps the workspace token only in memory and attaches it to same-origin API requests. There is no localStorage, sessionStorage, analytics or external script.
+
+API-provided filenames, source text, guidelines and model replies render through DOM text nodes. Guideline URLs permit only HTTP or HTTPS and use `noopener noreferrer`. Original downloads use authenticated fetch and temporary object URLs.
+
+## Verification
+
+Run `node --check web/app.js` for JavaScript syntax. Browser coverage lives in `tests/test_ui.py` with synthetic API fixtures: no real medical files or live model calls are required. Verify mixed upload outcomes and cancellation, search/filter, deletion, source navigation, unsafe text rendering, context changes during chat, disconnected states, keyboard navigation and mobile overflow. Browser-test results are recorded in the root worklog.

@@ -2,18 +2,21 @@
 
 ## Goal
 
-Prepare the Mo preventive-intelligence API, agent UI, and AWS/Qovery deployment foundation so the team can connect PDF extraction and guideline matching later.
+Prepare the Mo preventive-intelligence API, improved agent UI, complete demo PDF ingestion/extraction and AWS/Qovery deployment foundation so the team can connect guideline matching later.
 
 ## Current instructions
 
 - The initial inspection-only instruction was superseded by explicit authorization to delegate API and infrastructure implementation.
 - Use Python/FastAPI, confirmed by the user. Use Claude through Amazon Bedrock.
-- Sample PDF extraction and clinical guideline matching remain team integration points; do not invent clinical outputs.
+- The initial external extraction integration point is superseded by the user's local PDF parser request. Clinical guideline matching remains a team integration point; do not invent clinical outputs.
 - Follow AGENTS.md. Add no code comments. Maintain only this worklog.
 - Prepare deployment artifacts and inspect available access; no cloud resource creation in this preparation phase.
 - The user supplied https://hackathon2026.qovery.com/team as the source for missing team infrastructure details; inspect it before requesting details already available there.
 - The user supplied a hackathon gateway base URL and separate coding/application credentials. Use only the application credential in the app; keep actual credential values out of this worklog, docs, source files, browser code and logs.
 - The user selected https://github.com/abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers as the shared source repository. Preserve any teammate work and exclude credentials, uploaded documents, databases and local logs.
+- Track the three Qovery challenge requirements through delivery, with evidence links submitted before 18:00 Paris. Exclude Thryve at the user's explicit request. Use the installed Qovery skills for deployment and preview work.
+- User explicitly requested a substantial UI/UX improvement using parallel agents. Prioritize the existing document workspace and agent interaction; preserve API contracts, honest extraction status, clinical-review boundaries and credentials isolation.
+- User added a parallel ingestion/parser/extraction objective for the supplied demo PDFs under data/documents and explicitly requested different agents with suitable models, no interference with active UI lanes, then integration. Preserve the UI objective and original PDFs.
 
 ## Owners
 
@@ -21,6 +24,9 @@ Prepare the Mo preventive-intelligence API, agent UI, and AWS/Qovery deployment 
 - api: completed application API, schemas, persistence and API tests under app/ excluding app/bedrock.py; requirements.txt and tests/test_api.py.
 - infrastructure: completed Dockerfile, .dockerignore, compose.yaml, .env.example, deploy/ and docs/deployment.md; read-only Qovery discovery.
 - ui: completed web/ static agent workspace and docs/ui.md.
+- UI redesign ownership: ui owns web/index.html and web/styles.css; api owns web/app.js and docs/ui.md; infrastructure owns tests/test_ui.py and requirements-ui.txt for independent browser verification. Root assembles, owns worklog and shared decisions, handles tooling and integration.
+- Parser: pdf_parser (GPT-6.2 Astra, high) completed app/extraction.py and app/extraction_support/. Ingestion: pdf_ingestion (GPT-6.2 Sol, high) owns app/ingestion.py, app/main.py, app/storage.py, scripts/ingest_documents.py and tests/test_ingestion.py.
+- Independent extraction verification: pdf_validation (GPT-6.2 Astra, high) owns tests/test_extraction.py and docs/extraction-validation.md. Root owns dependencies and extraction contract. The completed UI lanes have handed off; api is connecting extraction/export actions in web/app.js and docs/ui.md only.
 
 ## Unfinished work
 
@@ -31,13 +37,21 @@ Prepare the Mo preventive-intelligence API, agent UI, and AWS/Qovery deployment 
 - [x] Run integrated API tests and available container/UI checks.
 - [x] Receive gateway URL, application credential and confirmed model alias from the team setup snippets.
 - [x] Add explicit gateway provider, update API/UI/docs and test without consuming coding credentials.
-- [ ] Receive sample PDFs.
+- [x] Receive and inventory 20 synthetic French medical PDFs under data/documents/claire_45yo_20_pdfs/pdfs.
+- [x] Build local full-page/table extraction with source-grounded structured observations and reusable complete artifacts.
+- [x] Integrate explicit extraction and batch ingestion without changing active UI agents' files; import the supplied corpus into the demo workspace.
+- [x] Independently validate every supplied PDF and important cross-document facts, preserve all originals, and export a reusable corpus with coverage report.
+- [x] Complete substantial UI visual redesign and workflow/accessibility improvements.
+- [ ] Validate redesigned desktop/mobile experience and critical interactions in a browser, resolve findings, and publish the integrated update.
 - [x] Verify live gateway inference through the local app using approved network execution. Direct AWS region/credentials and boto3 are only needed if switching to the optional direct Bedrock provider.
 - [x] Select and inspect the Git remote; repository is empty and the connected GitHub account has write access.
 - [x] Publish the checked application source to the selected repository.
-- [ ] Select AWS/Qovery cluster/project/environment after the team authenticates.
-- [ ] Build and run the container where Docker is available; browser visual verification remains outstanding.
-- [ ] Connect the team's PDF extraction and guideline matching components; clinical review authorization is a later component.
+- [x] Verify authenticated Qovery access and identify team-Doctineers / Firstbuild / Hackathon Cluster 1 in eu-west-3.
+- [ ] Deploy the prepared service in Firstbuild after review of the concrete production plan; verify repository integration, secrets, volume permissions and health checks.
+- [ ] Complete Challenge 01 with deployed app and environment links, Challenge 02 with public Claude feature and service links, and Challenge 03 with a PR and working preview environment.
+- [ ] Submit the three challenge evidence sets and the main Devpost project before 18:00 Paris; verify submission status.
+- [ ] Build and run the container where Docker is available. Browser verification is complete.
+- [ ] Connect the team's guideline matching component to the completed extraction artifacts; clinical review authorization is a later component.
 
 ## Decisions
 
@@ -50,6 +64,9 @@ Prepare the Mo preventive-intelligence API, agent UI, and AWS/Qovery deployment 
 - Bedrock uses one attempt with five-second connection and forty-second read timeouts to fit the initial gateway timeout budget.
 - Matching submissions must identify their extraction using its strong ETag in If-Match. The API checks and writes atomically, rejects stale results, and prevents old calculations from being accepted after extraction replacement. UI and infrastructure owners were notified.
 - The supplied credentials belong to the hackathon gateway rather than the direct AWS credential chain. An explicit gateway provider preserves direct Bedrock without silently falling back between billing paths. User setup snippets confirm bearer authentication and the claude-sonnet alias; live API compatibility is now verified locally.
+- The UI redesign is developed on feat/mo-workspace-experience so its reviewable pull request can support the later Qovery preview challenge; the already published main remains the initial deployment source.
+- Local extraction is deterministic and does not spend model credits. Full text preserves narrative facts even when they are not normalized into individual fields. OCR is explicitly unimplemented; unreadable/image pages are flagged. Structured field accuracy outside the supplied layouts requires separate validation.
+- Patient exports preserve dated reports instead of choosing a latest value. Conflicting explicit identifiers stay separate; ambiguous identity records are unassigned. Every source PDF remains byte-identical and repeat ingestion reuses document IDs.
 
 ## State
 
@@ -76,3 +93,18 @@ Prepare the Mo preventive-intelligence API, agent UI, and AWS/Qovery deployment 
 - GitHub inspection verified the selected public repository has no existing branches; git ls-remote also returned no refs. Local Git was initialized on main and origin points to the user-supplied repository. Git metadata/network operations required approved execution outside the restricted sandbox; no global Git safety settings were changed.
 - The initial source commit used an explicit file allowlist and passed a staged-content secret audit across 28 files. Git ignore checks confirm .env, data, output logs and the virtual environment are excluded.
 - Initial application commit 5c3f2f9 was successfully pushed to origin/main in the user-selected repository. Local main tracks origin/main. The published app includes the 28 passing tests and the verified gateway integration; no clinical PDFs, credentials or runtime data were published.
+- Approved host execution now confirms Qovery CLI authenticated=true, superseding the restricted-context unauthenticated result. The organization uses QOVERY_DEFAULT with no custom preset. Read-only discovery found team-Doctineers project a22c13c8-2df0-4266-9f70-1ba57b3e75ae, empty PRODUCTION environment Firstbuild 85bc093c-7fc1-4f65-aad7-0bbf27655ff5, and DEPLOYED AWS cluster 3bfa4a28-1a52-43f3-8e9e-be96c027ec0d in eu-west-3.
+- The public team page and challenge definitions are now readable through approved HTTPS execution. Challenge 01 requires deployment/public URL; Challenge 02 requires Claude calls from the deployed app; Challenge 03 requires a PR-created preview. All need evidence submission before 18:00. Authenticated submission status remains unknown.
+- docs/hackathon-checklist.md records the verified target, concrete service plan, challenge evidence checklist, deadline and data constraints. Thryve is excluded. No cloud resources were changed during these checks.
+- UI redesign lanes are starting with non-overlapping HTML/CSS, JavaScript/workflow, and independent browser-test ownership. Existing uncommitted challenge/deployment documentation is preserved.
+- Playwright 1.65.2 was installed in the project virtual environment for real browser validation. The existing Edge executable and local application will be used; test API responses are intercepted with synthetic fixtures to avoid medical-data changes and gateway spend.
+- Sample inventory found 20 PDFs, each one page with a selectable text layer and no embedded images. Each carries an explicit synthetic/fictitious-patient marker. The adjacent manifest and README provide a validation oracle; extraction must use the actual PDFs, not copy the supplied answer key or execute its generator.
+- Existing UI peers were notified that their assignments and file ownership remain unchanged. Separate parser lanes are queued as concurrency slots become available; root is preparing integration contracts in the meantime.
+- The extraction scope is full preserved text plus tables, metadata, narrative sections and evidence-linked structured fields. It must retain dates, units, qualifiers, negations and historical values; clinical eligibility and guideline decisions remain owned by the matching team.
+- Parser implementation recovered all 20 pages, 4,261 positioned words, 60 sections, eight tables and 45 observations. All projections passed source validation, and the two text engines agree on every non-whitespace character. Independent corpus verification is underway; OCR is flagged rather than performed.
+- The redesigned HTML/CSS and JavaScript workflow passed all ten browser tests on desktop/mobile. Root inspected current screenshots; mobile overflow is resolved. Actual extraction and full JSON export actions are now being integrated after the prior UI owners completed.
+- Ingestion backend and CLI are implemented, with atomic extraction/artifact persistence and matching invalidation. Root will import the demo corpus after independent checks, then restart the existing local server for the new backend.
+- All extraction and UI agent lanes are complete and integrated by root. Independent verification matched 23,551 non-whitespace characters, 432 reading-order lines and all 45 table rows/cells; four boundary and four corpus tests passed. docs/extraction-validation.md records scope and limitations.
+- Root imported all 20 PDFs into the actual local store and ran ingestion twice: identical IDs, unchanged original hashes, one evidenced patient with 20 dated reports, no unassigned records. Reusable exports are output/extraction/corpus.json, profile.json and documents/*.json/*.txt; verification summary is ingestion-verification.json. All remain ignored.
+- Added explicit Extract/Re-extract PDF and full JSON download actions after UI ownership handoff. Re-extraction clears stale matching; requests cannot replace another selected document's context. The complete suite passed 58 tests: 28 prior tests, eight extraction, nine ingestion and 13 browser tests.
+- Restarted the verified local launcher with backend changes as hidden PID 21456 at http://127.0.0.1:8000. Readiness and extraction capability pass; all 20 live artifact hashes match exports. Actual demo source browsing passed on desktop/mobile with no overflow or JavaScript errors. Current screenshots are output/ui-qa/demo-extraction-desktop.png and demo-extraction-mobile.png.

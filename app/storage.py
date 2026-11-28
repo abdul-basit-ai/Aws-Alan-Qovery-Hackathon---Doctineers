@@ -20,7 +20,7 @@ class ExtractionChanged(Exception):
 
 
 class Store:
-    def __init__(self, directory: str):
+    def __init__(self, directory: str | Path):
         self.root = Path(directory).resolve()
         self.uploads = self.root / "documents"
         self.database = self.root / "mo.sqlite3"
@@ -69,15 +69,20 @@ class Store:
             raise ValueError("Invalid document storage path.")
         return path
 
-    def create(self, document: dict, content: bytes):
+    def create(self, document: dict, content: bytes, *, reuse_existing: bool = False):
         with self.lock:
             path = self.file_path(document["id"])
             created = False
             try:
-                with path.open("xb") as stream:
-                    created = True
-                    stream.write(content)
                 with self.connection() as connection:
+                    connection.execute("BEGIN IMMEDIATE")
+                    if reuse_existing:
+                        existing = self._find_duplicate(connection, content)
+                        if existing is not None:
+                            return existing
+                    with path.open("xb") as stream:
+                        created = True
+                        stream.write(content)
                     connection.execute(
                         "INSERT INTO documents VALUES (:id,:filename,:size_bytes,:status,:created_at,:page_count,:error)",
                         document,
@@ -88,47 +93,76 @@ class Store:
                 raise
         return document
 
+    def _find_duplicate(self, connection, content: bytes):
+        digest = hashlib.sha256(content).hexdigest()
+        candidates = connection.execute(
+            "SELECT * FROM documents WHERE size_bytes=? ORDER BY created_at, id", (len(content),)
+        )
+        for candidate in candidates:
+            try:
+                with self.file_path(candidate["id"]).open("rb") as stream:
+                    if hashlib.file_digest(stream, "sha256").hexdigest() == digest:
+                        return dict(candidate)
+            except FileNotFoundError:
+                continue
+        return None
+
     def list(self):
         with self.connection() as connection:
             return [dict(row) for row in connection.execute("SELECT * FROM documents ORDER BY created_at DESC, id")]
 
     def get(self, document_id: str):
         with self.connection() as connection:
-            row = connection.execute("SELECT * FROM documents WHERE id=?", (document_id,)).fetchone()
-            if row is None:
-                raise DocumentMissing()
-            return dict(row)
+            return dict(self._document(connection, document_id))
+
+    @staticmethod
+    def _document(connection, document_id: str):
+        row = connection.execute("SELECT * FROM documents WHERE id=?", (document_id,)).fetchone()
+        if row is None:
+            raise DocumentMissing()
+        return row
 
     def delete(self, document_id: str):
-        with self.lock:
-            self.get(document_id)
+        with self.lock, self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._document(connection, document_id)
             path = self.file_path(document_id)
-            with self.connection() as connection:
-                path.unlink(missing_ok=True)
-                connection.execute("DELETE FROM documents WHERE id=?", (document_id,))
+            path.unlink(missing_ok=True)
+            connection.execute("DELETE FROM documents WHERE id=?", (document_id,))
 
     def result(self, document_id: str, kind: str):
-        with self.lock:
-            self.get(document_id)
-            with self.connection() as connection:
-                row = connection.execute(
-                    "SELECT payload FROM results WHERE document_id=? AND kind=?", (document_id, kind)
-                ).fetchone()
-                return json.loads(row["payload"]) if row else None
+        with self.lock, self.connection() as connection:
+            connection.execute("BEGIN")
+            self._document(connection, document_id)
+            return self._result(connection, document_id, kind)
 
-    def save_extraction(self, document_id: str, payload: dict):
-        with self.lock:
-            self.get(document_id)
-            with self.connection() as connection:
+    @staticmethod
+    def _result(connection, document_id: str, kind: str):
+        row = connection.execute(
+            "SELECT payload FROM results WHERE document_id=? AND kind=?", (document_id, kind)
+        ).fetchone()
+        return json.loads(row["payload"]) if row else None
+
+    def save_extraction(self, document_id: str, payload: dict, *, artifact: dict | None = None):
+        with self.lock, self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._document(connection, document_id)
+            connection.execute(
+                "INSERT OR REPLACE INTO results VALUES (?, 'extraction', ?)",
+                (document_id, json.dumps(payload)),
+            )
+            connection.execute(
+                "DELETE FROM results WHERE document_id=? AND kind IN ('matching', 'artifact')", (document_id,)
+            )
+            if artifact is not None:
                 connection.execute(
-                    "INSERT OR REPLACE INTO results VALUES (?, 'extraction', ?)",
-                    (document_id, json.dumps(payload)),
+                    "INSERT INTO results VALUES (?, 'artifact', ?)",
+                    (document_id, json.dumps(artifact, ensure_ascii=False, allow_nan=False)),
                 )
-                connection.execute("DELETE FROM results WHERE document_id=? AND kind='matching'", (document_id,))
-                connection.execute(
-                    "UPDATE documents SET status='extracted',page_count=?,error=NULL WHERE id=?",
-                    (len(payload["pages"]), document_id),
-                )
+            connection.execute(
+                "UPDATE documents SET status='extracted',page_count=?,error=NULL WHERE id=?",
+                (len(payload["pages"]), document_id),
+            )
 
     @staticmethod
     def extraction_etag(payload: dict):
@@ -136,16 +170,16 @@ class Store:
         return '"' + hashlib.sha256(serialized).hexdigest() + '"'
 
     def save_matching(self, document_id: str, payload: dict, expected_etag: str):
-        with self.lock:
-            self.get(document_id)
-            extraction = self.result(document_id, "extraction")
+        with self.lock, self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._document(connection, document_id)
+            extraction = self._result(connection, document_id, "extraction")
             if extraction is None:
                 raise ExtractionMissing()
             if self.extraction_etag(extraction) != expected_etag:
                 raise ExtractionChanged()
-            with self.connection() as connection:
-                connection.execute(
-                    "INSERT OR REPLACE INTO results VALUES (?, 'matching', ?)",
-                    (document_id, json.dumps(payload)),
-                )
-                connection.execute("UPDATE documents SET status='matched' WHERE id=?", (document_id,))
+            connection.execute(
+                "INSERT OR REPLACE INTO results VALUES (?, 'matching', ?)",
+                (document_id, json.dumps(payload)),
+            )
+            connection.execute("UPDATE documents SET status='matched' WHERE id=?", (document_id,))

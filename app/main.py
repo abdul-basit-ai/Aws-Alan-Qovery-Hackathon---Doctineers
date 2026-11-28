@@ -4,9 +4,8 @@ import re
 import secrets
 import sqlite3
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
 from pathlib import Path
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
@@ -15,7 +14,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from app import llm
+from app import ingestion, llm
 from app.schemas import ChatRequest, Document, Extraction, Matching
 from app.storage import DocumentMissing, ExtractionChanged, ExtractionMissing, Store
 
@@ -130,7 +129,7 @@ def create_app() -> FastAPI:
         provider = llm.provider()
         configured = llm.is_configured()
         return {
-            "extraction": False,
+            "extraction": ingestion.parser_available(),
             "matching": False,
             "bedrock": provider == "bedrock" and configured,
             "claude": configured,
@@ -149,11 +148,7 @@ def create_app() -> FastAPI:
                 raise HTTPException(status_code=413, detail="PDF exceeds the configured upload limit.")
             if not re.match(rb"%PDF-\d\.\d", content[:8]):
                 raise HTTPException(status_code=415, detail="The file does not have a valid PDF signature.")
-            document = {
-                "id": str(uuid4()), "filename": filename, "size_bytes": len(content),
-                "status": "awaiting_extraction", "created_at": datetime.now(timezone.utc).isoformat(),
-                "page_count": None, "error": None,
-            }
+            document = ingestion.new_document(filename, len(content))
             return await run_in_threadpool(store.create, document, content)
         finally:
             await file.close()
@@ -193,6 +188,24 @@ def create_app() -> FastAPI:
         store.save_extraction(str(document_id), payload)
         response.headers["ETag"] = store.extraction_etag(payload)
         return payload
+
+    @router.post("/documents/{document_id}/extract", response_model=Extraction)
+    def extract_document(document_id: UUID, response: Response):
+        try:
+            payload, _ = ingestion.extract_document(store, str(document_id))
+        except ingestion.ParserUnavailable as error:
+            raise HTTPException(status_code=503, detail=str(error)) from None
+        except ingestion.IngestionError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from None
+        response.headers["ETag"] = store.extraction_etag(payload)
+        return payload
+
+    @router.get("/documents/{document_id}/artifact")
+    def get_artifact(document_id: UUID):
+        result = store.result(str(document_id), "artifact")
+        if result is None:
+            raise HTTPException(status_code=404, detail="The full extraction artifact is not available yet.")
+        return result
 
     @router.get("/documents/{document_id}/matching")
     def get_matching(document_id: UUID):

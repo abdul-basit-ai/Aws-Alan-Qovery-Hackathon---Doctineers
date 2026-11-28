@@ -4,12 +4,12 @@ This foundation runs the FastAPI API and agent UI in one container. It stores SQ
 
 ## Verified access on 2026-11-28
 
-- Qovery CLI is installed; `qovery auth status --json` returned `authenticated: false`.
+- Qovery CLI is installed and authenticated in the approved host execution context. The earlier restricted-context unauthenticated result is superseded.
 - The selected organization is `ce33faa5-2aec-4d8b-b828-a0db95a02e78`.
-- CLI telemetry network connections were blocked by the execution sandbox. Cloud API connectivity has not been verified.
+- CLI network connections are blocked in the restricted sandbox; approved host execution has verified read-only Qovery API access.
 - Docker and AWS CLI were not found on PATH. A container build has not been run.
 - The user supplied the hackathon gateway URL and separate coding/application keys. Application configuration uses only the application key. A live request through the local chat API passed with HTTP 200 and an exact READY response from claude-sonnet after approved execution outside the network-restricted sandbox.
-- The workspace was not a Git repository at discovery. The user later selected `abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers`; its remote was verified empty and the initial application commit `5c3f2f9` was published to `main`. The Qovery project, environment and cluster remain to be selected.
+- The initial application commit `5c3f2f9` was published to `main` in `abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers`. Read-only discovery verified the team-Doctineers project, empty Firstbuild production environment and deployed Hackathon Cluster 1 in eu-west-3; see [hackathon-checklist.md](hackathon-checklist.md) for resource IDs and challenge acceptance criteria.
 - No cloud resources, cloud secrets, authentication sessions or deployments were created. The application key is kept only in the ignored local environment file.
 
 ## Local start
@@ -48,8 +48,8 @@ These are preparation settings to apply after the target cluster and Git reposit
 | Setting | Value |
 | --- | --- |
 | Organization | `ce33faa5-2aec-4d8b-b828-a0db95a02e78` |
-| Cloud | Existing AWS cluster, ID and region to confirm |
-| Project / environment | Team-selected project and development environment |
+| Cloud | Hackathon Cluster 1 on AWS, eu-west-3, DEPLOYED |
+| Project / environment | team-Doctineers / Firstbuild (existing empty PRODUCTION environment) |
 | Application | `mo-api` |
 | Source | `https://github.com/abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers`, branch `main` |
 | Build | Dockerfile at repository root, root build context |

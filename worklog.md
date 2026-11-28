@@ -42,7 +42,7 @@ Prepare the Mo preventive-intelligence API, improved agent UI, complete demo PDF
 - [x] Integrate explicit extraction and batch ingestion without changing active UI agents' files; import the supplied corpus into the demo workspace.
 - [x] Independently validate every supplied PDF and important cross-document facts, preserve all originals, and export a reusable corpus with coverage report.
 - [x] Complete substantial UI visual redesign and workflow/accessibility improvements.
-- [ ] Validate redesigned desktop/mobile experience and critical interactions in a browser, resolve findings, and publish the integrated update.
+- [x] Validate redesigned desktop/mobile experience and critical interactions in a browser, resolve findings, and publish the integrated update.
 - [x] Verify live gateway inference through the local app using approved network execution. Direct AWS region/credentials and boto3 are only needed if switching to the optional direct Bedrock provider.
 - [x] Select and inspect the Git remote; repository is empty and the connected GitHub account has write access.
 - [x] Publish the checked application source to the selected repository.
@@ -108,3 +108,4 @@ Prepare the Mo preventive-intelligence API, improved agent UI, complete demo PDF
 - Root imported all 20 PDFs into the actual local store and ran ingestion twice: identical IDs, unchanged original hashes, one evidenced patient with 20 dated reports, no unassigned records. Reusable exports are output/extraction/corpus.json, profile.json and documents/*.json/*.txt; verification summary is ingestion-verification.json. All remain ignored.
 - Added explicit Extract/Re-extract PDF and full JSON download actions after UI ownership handoff. Re-extraction clears stale matching; requests cannot replace another selected document's context. The complete suite passed 58 tests: 28 prior tests, eight extraction, nine ingestion and 13 browser tests.
 - Restarted the verified local launcher with backend changes as hidden PID 21456 at http://127.0.0.1:8000. Readiness and extraction capability pass; all 20 live artifact hashes match exports. Actual demo source browsing passed on desktop/mobile with no overflow or JavaScript errors. Current screenshots are output/ui-qa/demo-extraction-desktop.png and demo-extraction-mobile.png.
+- Published implementation commit fc9fb8c on feat/mo-workspace-experience after staged auditing all 24 changed source files for credentials and forbidden data paths. Draft PR https://github.com/abdul-basit-ai/Aws-Alan-Qovery-Hackathon---Doctineers/pull/1 is open for integration later; main is unchanged. This supplies a PR link only: no Qovery preview or challenge submission is claimed.

@@ -194,6 +194,8 @@ Use the supplied slides as concept examples. Use the committed corpus and tests 
 
 ## State
 
+A rendered review identified two workflow headings and the September date label that needed more clearance. Shortened the labels while retaining the evidence, figures, captions and source links.
+
 The Mo README now introduces the two implemented rule sets, provides the original MOmentum illustrations, diagrams review and traces synthetic reports 18–20. Verified the numerical labels against the saved reports, all local README paths and anchors against the tree, and both SVG structures. The application and deployment were not changed.
 
 - Workspace initially contained the diagram and output artifacts, with no application or Git repository.

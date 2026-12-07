@@ -11,21 +11,27 @@
 
 <p align="center"><a href="#how-mo-works">How Mo works</a> · <a href="#evidence-from-the-demo">Demo evidence</a> · <a href="#run-locally">Run locally</a> · <a href="https://docs.google.com/presentation/d/1YZrQOdjrFcUnIdX2FkhfN-MkwjQegWue/edit?rtpof=true">Hackathon slides</a></p>
 
-## Why connect the reports?
+## Prevention that starts with your existing records
 
-A blood chemistry report and a blood count can each be complete on their own, yet someone reviewing a prevention question may need values from both. A later report may already record the follow-up. Reading one PDF at a time makes it easy to miss that sequence. It also makes an alert hard to trust if the reviewer cannot see which values came from which visit.
+**The problem.** You may already qualify for a recommended preventive examination without knowing it. The clues can be scattered across reports you have already uploaded—your age, medical history, past results, or treatment. When those records are never matched to French prevention recommendations, an opportunity for earlier assessment can be missed, including examinations covered by Assurance Maladie when the eligibility and prescription criteria are met. [French screening and coverage information](https://www.service-public.gouv.fr/particuliers/vosdroits/F218)
 
-Mo takes a patient’s uploaded reports and builds a dated record with the original PDF, page and supporting quote attached to each extracted finding. Two rule sets use that record to assess bone-density testing (DXA) and liver-fibrosis risk (FIB-4). When the bone-health rule lacks a piece of history, Mo can ask the patient. A flagged case can then go to a doctor’s inbox with its evidence attached. [Matching rules](app/prevention.py) · [Patient workspace](docs/patient-workspace-contract.md)
+**Our solution.** **MOmentum brings a preventive-care agent into Mo.** Its goal is to match your existing medical documents with French prevention guidance and reimbursement criteria, identify tests you may be eligible for, and explain the evidence behind each suggestion. It connects the information already in your record, asks for missing details, and brings the suggested examination and supporting documents to a doctor for review. [Matching workflow](app/prevention.py) · [Assurance Maladie examination criteria](https://www.ameli.fr/assure/sante/assurance-maladie/prevention-depistages/osteodensitometrie)
+
+<p align="center"><img src="docs/figures/momentum-prevention-loop.png" width="960" alt="Slide 4 from the MOmentum presentation showing the loop from patient records and prevention guidance through PDF extraction, decision support, Mo explanations, and doctor review."></p>
+
+*Figure 1. The prevention loop from slide 4 of the supplied hackathon presentation. It illustrates the broader product vision, connecting existing records and guidelines to a suggested examination and medical review.* [MOmentum presentation, slide 4](https://docs.google.com/presentation/d/1YZrQOdjrFcUnIdX2FkhfN-MkwjQegWue/edit?rtpof=true)
+
+The current prototype implements two pathways for bone-density testing (DXA) and liver-fibrosis risk assessment (FIB-4). It preserves the original PDF, page, and supporting quote for each extracted finding. A missing piece of history can trigger a patient question, and a flagged case can reach the doctor's inbox with its evidence attached. [Patient workspace](docs/patient-workspace-contract.md) · [Implemented rules](app/prevention.py)
 
 <p align="center"><img src="docs/figures/momentum-criterion-example.png" width="960" alt="Hackathon slide showing a family-history question that supplies a missing bone-health criterion."></p>
 
-*Figure 1. In this illustrative hackathon scenario, the record already establishes menopause. Asking whether the patient’s mother fractured a hip supplies the missing family-history detail. The prototype keeps patient answers distinguishable from facts quoted from reports.* [MOmentum presentation, slide 5](https://docs.google.com/presentation/d/1YZrQOdjrFcUnIdX2FkhfN-MkwjQegWue/edit?rtpof=true) · [Question and rule definitions](app/prevention.py)
+*Figure 2. In this illustrative hackathon scenario, the record already establishes menopause. Asking whether the patient’s mother fractured a hip supplies the missing family-history detail. The prototype keeps patient answers distinguishable from facts quoted from reports.* [MOmentum presentation, slide 5](https://docs.google.com/presentation/d/1YZrQOdjrFcUnIdX2FkhfN-MkwjQegWue/edit?rtpof=true) · [Question and rule definitions](app/prevention.py)
 
 ## How Mo works
 
 <p align="center"><img src="docs/figures/mo-review-flow.svg" width="960" alt="A patient uploads a PDF, local extraction preserves page evidence, and two rule sets evaluate the case. A flagged case reaches a doctor who can decide or request more information."></p>
 
-*Figure 2. A flag sends the supporting material into the shared inbox. The reviewing doctor can record a decision or ask the patient for a comment or another report.* [Extraction](app/extraction.py) · [Matching](app/prevention.py) · [Review and follow-up contract](docs/anonymized-followup-contract.md)
+*Figure 3. A flag sends the supporting material into the shared inbox. The reviewing doctor can record a decision or ask the patient for a comment or another report.* [Extraction](app/extraction.py) · [Matching](app/prevention.py) · [Review and follow-up contract](docs/anonymized-followup-contract.md)
 
 - **Patient workspace.** Each new account starts with an empty library. Uploads run local PDF extraction. The dashboard links findings to source pages, shows missing information and updates as more reports or patient answers arrive. [Browser guide](docs/ui.md)
 - **Doctor review.** Doctor accounts share the pending inbox. The first doctor to resolve a version records a decision and comment visible to the patient. A doctor who requests more information receives the reply and any library PDF the patient shares. Doctor roles are self-selected for the hackathon. [Review contract](docs/doctor-review-contract.md) · [Follow-up contract](docs/anonymized-followup-contract.md)
@@ -37,7 +43,7 @@ The presentation also illustrates how reassessment could work after new lab resu
 
 <p align="center"><img src="docs/figures/mo-evidence-trace.svg" width="960" alt="Synthetic reports 18, 19 and 20 supply July liver enzymes, a separate July platelet count, and a September elastography report quoting the July referral score."></p>
 
-*Figure 3. Report 20 quotes the July referral score and records a September measurement. Keeping those dates distinct lets the reader identify the new result. The patient-journey test checks that the liver assessment links all three originals with source pages and quotes.* [Report 18 text](demo/handoff/documents/6285b3ca-eaf8-4b97-a76b-a8d38756f161.txt) · [Report 19 text](demo/handoff/documents/b11b5a7d-a724-4686-84ed-12606356ebb0.txt) · [Report 20 text](demo/handoff/documents/fcdb289c-7ca1-4452-af75-d0dad1e2b57c.txt) · [Patient-journey test](tests/test_patient_journey.py)
+*Figure 4. Report 20 quotes the July referral score and records a September measurement. Keeping those dates distinct lets the reader identify the new result. The patient-journey test checks that the liver assessment links all three originals with source pages and quotes.* [Report 18 text](demo/handoff/documents/6285b3ca-eaf8-4b97-a76b-a8d38756f161.txt) · [Report 19 text](demo/handoff/documents/b11b5a7d-a724-4686-84ed-12606356ebb0.txt) · [Report 20 text](demo/handoff/documents/fcdb289c-7ca1-4452-af75-d0dad1e2b57c.txt) · [Patient-journey test](tests/test_patient_journey.py)
 
 | What the team checked | Recorded result |
 | --- | --- |

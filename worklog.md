@@ -172,7 +172,7 @@ Mo documentation owner drafts and publishes the README and figures. The portfoli
 
 - [x] Publish and verify the centered main README opening.
 
-- [ ] Render and inspect the original slide 4 at readable resolution.
+- [x] Render and inspect the original slide 4 at readable resolution.
 - [ ] Publish and verify the revised prevention story and figure order.
 
 ## Decisions
@@ -364,3 +364,5 @@ The Mo README now introduces the two implemented rule sets, provides the origina
 The centered main README opening was published and verified on `main`. Only Markdown alignment was changed in the README.
 
 - Combined review rendered both SVGs with Cairo, corrected the crowded workflow/date labels, and inspected the revised images again. The two 1600 × 900 presentation PNGs retain their original blob hashes and byte counts. README links, source evidence and the single root worklog passed the final check.
+
+Slide 4 was rendered from the supplied PPTX with its DM Sans and Fredoka fonts, inspected at 1920 × 1080, and prepared for the README directly after the problem and solution. The narrative uses French guidance and conditional Assurance Maladie coverage. Publishing is underway.

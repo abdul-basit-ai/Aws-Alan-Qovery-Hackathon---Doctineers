@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" role="img" aria-labelledby="title description">
+<title id="title">How a report reaches review</title>
+<desc id="description">A patient uploads a PDF. Local extraction preserves page evidence. The two rule sets use source material and patient answers. Flagged cases can enter review, where the doctor role decides or requests more evidence and the patient can respond.</desc>
+<rect x="1" y="1" width="958" height="398" rx="12" fill="#FFFFFF" stroke="#CCD7E3"/>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L7 3.5 L0 7Z" fill="#698098"/></marker></defs>
+<text x="26" y="41" font-family="Arial, Helvetica, sans-serif" font-size="29" font-weight="700" fill="#172B4D">How a report reaches review</text>
+<text x="26" y="70" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#172B4D">FastAPI serves the patient and doctor workspaces. SQLite and the PDF store retain the case evidence.</text>
+<rect x="26" y="96" width="268" height="114" rx="9" fill="#EFF6FE" stroke="#D6E0E9"/>
+<rect x="39" y="111" width="7" height="17" rx="3" fill="#257DE0" stroke="none"/>
+<text x="55" y="125" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#172B4D">PATIENT</text>
+<text x="40" y="156" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#172B4D">Upload a report</text>
+<text x="40" y="180" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="400" fill="#334A60">The patient keeps access</text>
+<text x="40" y="200" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="400" fill="#334A60">to the original PDF.</text>
+<rect x="346" y="96" width="268" height="114" rx="9" fill="#EDF8F6" stroke="#D6E0E9"/>
+<rect x="359" y="111" width="7" height="17" rx="3" fill="#00A88F" stroke="none"/>
+<text x="375" y="125" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#172B4D">EXTRACTION</text>
+<text x="360" y="156" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#172B4D">Read text and tables</text>
+<text x="360" y="180" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="400" fill="#334A60">Preserve dates, page numbers</text>
+<text x="360" y="200" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="400" fill="#334A60">and supporting quotes.</text>
+<rect x="666" y="96" width="268" height="114" rx="9" fill="#F5F2FB" stroke="#D6E0E9"/>
+<rect x="679" y="111" width="7" height="17" rx="3" fill="#7661C8" stroke="none"/>
+<text x="695" y="125" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#172B4D">RULES</text>
+<text x="680" y="156" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#172B4D">Evaluate DXA and FIB-4</text>
+<text x="680" y="180" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="400" fill="#334A60">Combine report evidence</text>
+<text x="680" y="200" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="400" fill="#334A60">with relevant patient answers.</text>
+<path d="M295 153 H341" fill="none" stroke="#698098" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M615 153 H661" fill="none" stroke="#698098" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M800 211 V255" fill="none" stroke="#698098" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="807" y="240" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#52657A">flag</text>
+<rect x="666" y="262" width="268" height="114" rx="9" fill="#FFF4EB" stroke="#D6E0E9"/>
+<rect x="679" y="277" width="7" height="17" rx="3" fill="#F47230" stroke="none"/>
+<text x="695" y="291" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#172B4D">DOCTOR ROLE</text>
+<text x="680" y="322" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#172B4D">Open the review case</text>
+<text x="680" y="346" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="400" fill="#334A60">Inspect cited evidence and</text>
+<text x="680" y="366" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="400" fill="#334A60">supported redacted PDFs.</text>
+<rect x="346" y="262" width="268" height="114" rx="9" fill="#F5F2FB" stroke="#D6E0E9"/>
+<rect x="359" y="277" width="7" height="17" rx="3" fill="#7661C8" stroke="none"/>
+<text x="375" y="291" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#172B4D">REVIEW</text>
+<text x="360" y="322" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#172B4D">Decide or ask for more</text>
+<text x="360" y="346" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="400" fill="#334A60">Record a decision or request</text>
+<text x="360" y="366" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="400" fill="#334A60">more evidence from the patient.</text>
+<rect x="26" y="262" width="268" height="114" rx="9" fill="#EFF6FE" stroke="#D6E0E9"/>
+<rect x="39" y="277" width="7" height="17" rx="3" fill="#257DE0" stroke="none"/>
+<text x="55" y="291" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#172B4D">PATIENT</text>
+<text x="40" y="322" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#172B4D">See the response</text>
+<text x="40" y="346" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="400" fill="#334A60">Read the decision, reply or</text>
+<text x="40" y="366" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="400" fill="#334A60">share another library PDF.</text>
+<path d="M665 319 H619" fill="none" stroke="#698098" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M345 319 H299" fill="none" stroke="#698098" stroke-width="2" marker-end="url(#arrow)"/>
+</svg>

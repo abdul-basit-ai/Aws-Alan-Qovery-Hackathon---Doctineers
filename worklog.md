@@ -105,7 +105,7 @@ Mo documentation owner drafts and publishes the README and figures. The portfoli
 
 ## Unfinished work
 
-- [ ] Verify and publish the source-linked Mo README, figures and reproduction instructions.
+- [x] Prepare the source-linked Mo README, four figures and reproduction instructions, and check references against the repository.
 
 - [x] Deploy and verify6f0a1f1 initial doctor-PDF fix on Qovery.
 
@@ -194,7 +194,7 @@ Use the supplied slides as concept examples. Use the committed corpus and tests 
 
 ## State
 
-Mo documentation refresh underway. Reviewed the baseline README, both review contracts, the extraction validation report, test fixtures and local entry point.
+The Mo README now introduces the two implemented rule sets, provides the original MOmentum illustrations, diagrams review and traces synthetic reports 18–20. Verified the numerical labels against the saved reports, all local README paths and anchors against the tree, and both SVG structures. The application and deployment were not changed.
 
 - Workspace initially contained the diagram and output artifacts, with no application or Git repository.
 - Node, Python and Qovery CLI are available. AWS CLI and Docker were not found on PATH. Cloud access is unverified.

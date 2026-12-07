@@ -1,57 +1,55 @@
-<div align="center">
+<h1 align="center">Mo · Preventive care evidence workspace</h1>
 
-# Mo · preventive care evidence workspace
+<p align="center"><strong>MOmentum</strong> · Matching you with the exam you should have<br>Doctineers prototype for the Alan × Qovery × AWS AI Health Hack</p>
 
-**Doctineers hackathon prototype** · PDF extraction · source-linked review · FastAPI and SQLite
+<p align="center">
+  <a href="Dockerfile"><img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-257DE0?style=flat"></a>
+  <a href="requirements.txt"><img alt="FastAPI 0.116.1" src="https://img.shields.io/badge/FastAPI-0.116.1-008672?style=flat"></a>
+  <a href="app/prevention.py"><img alt="Implemented rule sets 2" src="https://img.shields.io/badge/Rule_sets-2-7661C8?style=flat"></a>
+  <a href="docs/extraction-validation.md"><img alt="Synthetic PDFs 20" src="https://img.shields.io/badge/Synthetic_PDFs-20-B44C18?style=flat"></a>
+</p>
 
-</div>
+<p align="center"><a href="#how-mo-works">How Mo works</a> · <a href="#evidence-from-the-demo">Demo evidence</a> · <a href="#run-locally">Run locally</a> · <a href="https://docs.google.com/presentation/d/1YZrQOdjrFcUnIdX2FkhfN-MkwjQegWue/edit?rtpof=true">Hackathon slides</a></p>
 
-> **Problem.** When findings are scattered across reports, it takes time to trace a flag back to the right document and page before reviewing it.
->
-> **Answer.** Mo turns uploaded PDF reports into a sourced timeline and patient dashboard. The prototype applies two rule sets, for bone-health/DXA and liver-fibrosis/FIB-4, and routes critical flags to a review inbox with identity-redacted evidence.
+## Why connect the reports?
 
-<div align="center">
+A blood chemistry report and a blood count can each be complete on their own, yet someone reviewing a prevention question may need values from both. A later report may already record the follow-up. Reading one PDF at a time makes it easy to miss that sequence. It also makes an alert hard to trust if the reviewer cannot see which values came from which visit.
 
-[See the evidence](#what-the-demo-verifies) · [Run locally](#run-locally) · [Review workflow](#review-workflow) · [Integration and deployment](#integration-and-deployment)
+Mo takes a patient’s uploaded reports and builds a dated record with the original PDF, page and supporting quote attached to each extracted finding. Two rule sets use that record to assess bone-density testing (DXA) and liver-fibrosis risk (FIB-4). When the bone-health rule lacks a piece of history, Mo can ask the patient. A flagged case can then go to a doctor’s inbox with its evidence attached. [Matching rules](app/prevention.py) · [Patient workspace](docs/patient-workspace-contract.md)
 
-</div>
+<p align="center"><img src="docs/figures/momentum-criterion-example.png" width="960" alt="Hackathon slide showing a family-history question that supplies a missing bone-health criterion."></p>
 
-## From a report to a review
+*Figure 1. In this illustrative hackathon scenario, the record already establishes menopause. Asking whether the patient’s mother fractured a hip supplies the missing family-history detail. The prototype keeps patient answers distinguishable from facts quoted from reports.* [MOmentum presentation, slide 5](https://docs.google.com/presentation/d/1YZrQOdjrFcUnIdX2FkhfN-MkwjQegWue/edit?rtpof=true) · [Question and rule definitions](app/prevention.py)
 
-```mermaid
-flowchart LR
-    UP["Patient uploads PDF"] --> EX["Extract text, tables and source quotes"]
-    EX --> WS["Account dashboard and original PDFs"]
-    EX --> RU["DXA and FIB-4 rules"]
-    RU -->|Sourced results or missing information| WS
-    RU -->|Critical flag| IR["Shared review inbox"]
-    EX -->|Supported evidence PDF| RD["Identity-redacted copy"]
-    RD --> IR
-    IR -->|Decision or follow-up request| WS
-    WS -->|Reply or share a library PDF| IR
-    classDef patient fill:#e7f2ff,stroke:#3273ba,color:#173759
-    classDef evidence fill:#e2f6ef,stroke:#28846a,color:#114d3d
-    classDef review fill:#fff1d8,stroke:#b06a1f,color:#664114
-    class UP,WS patient
-    class EX,RU,RD evidence
-    class IR review
-```
+## How Mo works
 
-FastAPI serves the browser workspace and session-based account API. SQLite and the PDF store sit under one persistent data directory. Each new patient account starts with an empty library. Uploads run local extraction from the PDF bytes, and source links preserve the document, page, quote and relevant dates. [Application](app/main.py) · [Patient workspace contract](docs/patient-workspace-contract.md) · [Extraction contract](docs/extraction-contract.md)
+<p align="center"><img src="docs/figures/mo-review-flow.svg" width="960" alt="A patient uploads a PDF, local extraction preserves page evidence, and two rule sets evaluate the case. A flagged case reaches a doctor who can decide or request more information."></p>
 
-## What the demo verifies
+*Figure 2. A flag sends the supporting material into the shared inbox. The reviewing doctor can record a decision or ask the patient for a comment or another report.* [Extraction](app/extraction.py) · [Matching](app/prevention.py) · [Review and follow-up contract](docs/anonymized-followup-contract.md)
 
-| Checked artifact | What it shows |
+- **Patient workspace.** Each new account starts with an empty library. Uploads run local PDF extraction. The dashboard links findings to source pages, shows missing information and updates as more reports or patient answers arrive. [Browser guide](docs/ui.md)
+- **Doctor review.** Doctor accounts share the pending inbox. The first doctor to resolve a version records a decision and comment visible to the patient. A doctor who requests more information receives the reply and any library PDF the patient shares. Doctor roles are self-selected for the hackathon. [Review contract](docs/doctor-review-contract.md) · [Follow-up contract](docs/anonymized-followup-contract.md)
+- **Evidence access.** Patients retain their originals. The doctor receives copies with recognized identity fields redacted. Unsupported files are withheld. When a rule depends entirely on patient answers, the interface labels documents from the same assessment as case context. [PDF redaction and access rules](docs/anonymized-followup-contract.md)
+
+The presentation also illustrates how reassessment could work after new lab results. Its example follows a FIB-4 score from 0.9 to 1.1 to 1.45. Those values belong to the concept illustration. The committed demo below uses a different, documented sequence. [View the original slide at full size](docs/figures/momentum-followup-example.png) · [MOmentum presentation, slide 6](https://docs.google.com/presentation/d/1YZrQOdjrFcUnIdX2FkhfN-MkwjQegWue/edit?rtpof=true)
+
+## Evidence from the demo
+
+<p align="center"><img src="docs/figures/mo-evidence-trace.svg" width="960" alt="Synthetic reports 18, 19 and 20 supply July liver enzymes, a separate July platelet count, and a September elastography report quoting the July referral score."></p>
+
+*Figure 3. Report 20 quotes the July referral score and records a September measurement. Keeping those dates distinct lets the reader identify the new result. The patient-journey test checks that the liver assessment links all three originals with source pages and quotes.* [Report 18 text](demo/handoff/documents/6285b3ca-eaf8-4b97-a76b-a8d38756f161.txt) · [Report 19 text](demo/handoff/documents/b11b5a7d-a724-4686-84ed-12606356ebb0.txt) · [Report 20 text](demo/handoff/documents/fcdb289c-7ca1-4452-af75-d0dad1e2b57c.txt) · [Patient-journey test](tests/test_patient_journey.py)
+
+| What the team checked | Recorded result |
 | --- | --- |
-| [Extraction checks](docs/extraction-validation.md) | The committed corpus contains **20 synthetic French PDFs**, all with selectable text. Validation records **432 lines**, **8 tables** and **45 structured observations**, with matching source quotes and unchanged original file hashes. |
-| [Patient journey test](tests/test_patient_journey.py) | Three synthetic reports produce a single dashboard item with all three originals linked. The test verifies page and quote presence, original PDF integrity, and account isolation. |
-| [Review and follow-up tests](tests/test_review_followups.py) | The synthetic review flow exercises anonymized evidence bundles, doctor-owned follow-ups and original-file preservation. |
+| Corpus and originals | 20 synthetic French PDFs from 2019–2026, each with one selectable-text page. All original SHA-256 digests matched before and after extraction. |
+| Reading order and tables | 432 lines matched independently reconstructed reading order after whitespace normalization. Eight tables yielded 45 observations checked against their printed cells. |
+| Attribution | Every structured field, section, date mention and observation carried a quote found on its attributed page. All six laboratory reports retained their collection dates. |
 
-These checks cover the supplied documents and test fixtures. Clinical accuracy, OCR, broader guideline coverage and professional identity verification remain outside the prototype's demonstrated scope. Scanned pages are flagged for follow-up. The [synthetic demo guide](demo/README.md) includes the PDFs, saved JSON/text extractions and a [teammate handoff archive](demo/teammate-handoff.zip).
+The validation measures extraction fidelity on the supplied documents. The parser flags pages that need OCR. Clinical accuracy and patient outcomes remain unmeasured. [Extraction validation and methods](docs/extraction-validation.md) · [Saved ingestion report](demo/handoff/ingestion-verification.json)
 
 ## Run locally
 
-Use Python 3.12. From the repository root, run the following in PowerShell.
+From the repository root, use Python 3.12 and PowerShell. The patient upload and review workflow runs with local storage and requires no model credentials.
 
 ```powershell
 python -m venv .venv
@@ -61,33 +59,24 @@ $env:DATA_DIR='./data'
 .\.venv\Scripts\python.exe scripts/run_local.py
 ```
 
-Open [the local workspace](http://127.0.0.1:8000), create a patient account and upload one or more files from [the synthetic demo corpus](demo/pdfs). Use **Documents** to see extraction status and PDFs, **Profile** to edit demographics or accept sourced suggestions, and **Dashboard** to follow evidence and review status. The account flow works without model credentials. [Browser guide](docs/ui.md)
+1. Open the [local workspace](http://127.0.0.1:8000) and create a patient account for the fictional **Claire MERCIER**. To match the journey fixture, save a profile with date of birth **1981-03-14**, age **45** and sex **female**. [Journey fixture](tests/test_patient_journey.py)
+2. In **Documents**, upload files beginning with **18** and **19** from the synthetic corpus. Open the FIB-4 item in **Dashboard** and follow a citation to its page. [Demo PDFs](demo/pdfs)
+3. Add file **20**, return to the dashboard and inspect the September follow-up alongside the July sources. The journey test checks the three-document evidence set and the integrity of each downloadable original. [Expected evidence](tests/test_patient_journey.py)
 
-To export the synthetic corpus as dated JSON and page text, run the batch parser against a separate local store. Repeated ingestion reuses document IDs for matching PDF bytes.
+To reproduce the extraction checks in another PowerShell window and export the corpus to a separate store, run the following from the same repository root.
 
 ```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_extraction.py -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_patient_journey.py -v
 .\.venv\Scripts\python.exe scripts/ingest_documents.py --input demo/pdfs --output output/extraction --data-dir data/demo-ingestion
 ```
 
-## Review workflow
-
-- **Patient workspace.** Sessions isolate access to originals and account data. Patient API mutations require CSRF protection. Report-derived suggestions retain their provenance and require acceptance when they conflict with saved demographics.
-- **Doctor inbox.** Accounts with the demo doctor role can see eligible pending cases. The first doctor to resolve a version keeps that decision and comment in their history. Changes to supporting data can reopen review. Doctor signup is self-selected in this prototype. [Review contract](docs/doctor-review-contract.md)
-- **Evidence and replies.** Doctor-facing copies redact recognized identities and retain clinical text and demographics such as age. Unsupported PDFs are withheld from doctor delivery. A doctor who requests more information owns that follow-up and receives the patient's comments or shared library PDFs. Redaction has defined detection limits, so use the synthetic corpus for demos. [Anonymized follow-up contract](docs/anonymized-followup-contract.md)
+The export contains per-document artifacts and page text. The repository also includes the saved output and a portable archive for inspecting the data without starting the application. [Synthetic demo guide](demo/README.md) · [Teammate handoff archive](demo/teammate-handoff.zip) · [Extraction format](docs/teammate-extraction-handoff.md)
 
 ## Integration and deployment
 
-The [integration contract](docs/integration-contract.md) covers the separate bearer-token worker workspace, local or external extraction submissions, versioned matching results and `/openapi.json`. The [teammate handoff guide](docs/teammate-extraction-handoff.md) describes the saved artifact format.
+FastAPI serves the browser and the account API. Workers use a separate bearer-token API for extraction submissions and versioned matching results. Optional Claude chat uses the configured gateway or Amazon Bedrock. The document pipeline and deterministic rules run locally. [Integration contract](docs/integration-contract.md) · [Example settings](.env.example)
 
-Optional Claude chat gives single-turn assistance with a selected extraction. The local launcher loads supported variables from the ignored `.env` and honors variables set in the process. The [example configuration](.env.example) shows the gateway settings. Direct Bedrock mode uses the AWS SDK credential chain. PDF extraction, rules and review are server-side workflows separate from chat. Keep credentials on the server. [Provider setup](docs/deployment.md)
+The Docker and Qovery configuration uses one process, one replica and persistent storage for SQLite and PDFs under `DATA_DIR`. The project notes record the original hosted demo and deployment checks. [Deployment guide](docs/deployment.md) · [Hackathon checklist](docs/hackathon-checklist.md) · [Hosted demo recorded by the team](https://z85bc093c-z71d7918a-gtw.z3bfa4a28.rustrocks.me)
 
-The [deployment guide](docs/deployment.md) covers Docker, one process and replica with a persistent `DATA_DIR`, health endpoints, cookies and Qovery on AWS. The [hackathon checklist](docs/hackathon-checklist.md) records the deployment and gateway checks performed during the project. [Hosted demo link from the project notes](https://z85bc093c-z71d7918a-gtw.z3bfa4a28.rustrocks.me)
-
-## Verify
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-node --check web/app.js
-```
-
-The standard tests use temporary stores, synthetic PDFs and mocked model-provider requests. The [browser guide](docs/ui.md) covers the optional Playwright desktop and mobile checks. [Worklog](worklog.md)
+For the complete standard test suite, run `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`. The repository also provides optional browser tests and a JavaScript syntax check (`node --check web/app.js`). [Browser checks](docs/ui.md) · [Project worklog](worklog.md)

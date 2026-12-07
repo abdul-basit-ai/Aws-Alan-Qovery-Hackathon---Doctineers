@@ -65,6 +65,8 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 - Replace the disliked layout/colors with signup/login, Dashboard/Documents/Profile navigation, manually editable or sourced Name/Age/Sex, original PDFs, all-document recommendations, severity/confidence when supported, underlined PDF source links and expandable rationale/criteria/guideline citations. Do not invent confidence scores or guideline PDFs.
 - Teammate (Juliette) requested the pitch's cross-document prevention logic: patient-level grouping, a DXA rule and a FIB-4 rule, Mo questions for missing patient-answerable criteria, and recomputation after every document or answer. This supersedes "do not invent clinical outputs" for these two rules only; outputs remain decision support pending physician review.
 
+- Match the centered AI-Bio-Hackathon header in the main README.
+
 ## Owners
 
 - Initial doctor PDF issue: root assembles and owns edits, worklog and targeted real-browser reproduction; pdf_ingestion reviews backend references/privacy read-only and api reviews frontend display read-only. Peers coordinate directly; preserve all live records and no sample egress.
@@ -158,6 +160,8 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 - [x] Validate the prevention rules against the 20 committed demo PDFs: FIB-4 1.69 from docs 18 and 19, FibroScan completed by doc 20, DXA osteoporosis T-score -2.7 from doc 15.
 - [ ] Clinician review of rule wording and thresholds before the demo.
 
+- [ ] Publish and verify the centered main README opening.
+
 ## Decisions
 
 - FastAPI plus static HTML/CSS/JavaScript provides one deployable service and a small integration surface for the hackathon.
@@ -175,6 +179,8 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 - Prevention check is computed on demand from saved artifacts, so every new extraction, deletion or answer re-evaluates it without background jobs. Per-document matching endpoints are unchanged for external workers.
 - Rules are deterministic Python with source quotes, not model output, so each criterion is traceable and costs no gateway credit. Text detection uses accent-insensitive patterns with simple negation and pre/perimenopause exclusion; misses are reported as unknown and turned into questions or missing results rather than assumed absent.
 - FIB-4 uses the age printed on the latest lab document (matching the clinician's 1.69 in the corpus), falling back to date of birth. Platelets above 2000 or per mm3 are converted to G/L. Answers persist per patient key in a new SQLite answers table.
+
+- Center the title and any opening subtitle, badges, or quick links. Preserve the wording and use the existing alignment for the remaining content.
 
 ## State
 
@@ -333,3 +339,5 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 - Initial-PDF deployment started from clean publishedmain6f0a1f1. Existing mo-api/e008afc was healthyDEPLOYED and automatic deployment remainsfalse. Using the existing Qovery-deploy workflow and approved target; native Windows tracking unsupported. No settings or resource changes.
 
 - Qovery initial-PDF release succeeded: exact6f0a1f1DEPLOYED, build15s/application48s/router17s. Read-only public readiness, protected review/follow-up routes and exact HTML/JS/CSS/Alan-logo checks pass. Existing local DXA scenario verification stands; no repeated suites, uploaded samples, live data changes or configuration changes. Doctor inbox refresh now uses same-patient initial context attachments. Future deployments require a new request.
+
+The main README alignment update is prepared.

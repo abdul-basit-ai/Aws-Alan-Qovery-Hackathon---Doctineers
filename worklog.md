@@ -355,3 +355,5 @@ The Mo README now introduces the two implemented rule sets, provides the origina
 - Qovery initial-PDF release succeeded: exact6f0a1f1DEPLOYED, build15s/application48s/router17s. Read-only public readiness, protected review/follow-up routes and exact HTML/JS/CSS/Alan-logo checks pass. Existing local DXA scenario verification stands; no repeated suites, uploaded samples, live data changes or configuration changes. Doctor inbox refresh now uses same-patient initial context attachments. Future deployments require a new request.
 
 The centered main README opening was published and verified on `main`. Only Markdown alignment was changed in the README.
+
+- Combined review rendered both SVGs with Cairo, corrected the crowded workflow/date labels, and inspected the revised images again. The two 1600 × 900 presentation PNGs retain their original blob hashes and byte counts. README links, source evidence and the single root worklog passed the final check.

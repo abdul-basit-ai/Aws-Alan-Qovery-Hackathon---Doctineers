@@ -71,6 +71,8 @@ Publish the documentation refresh on main. Use the supplied deck illustrations. 
 
 - Match the centered AI-Bio-Hackathon header in the main README.
 
+- Lead with missed eligibility for preventive examinations, explain the Mo prevention-agent vision, and place the supplied presentation's slide 4 immediately after those paragraphs.
+
 ## Owners
 
 Mo documentation owner drafts and publishes the README and figures. The portfolio assembler reviews the combined presentation.
@@ -170,6 +172,9 @@ Mo documentation owner drafts and publishes the README and figures. The portfoli
 
 - [x] Publish and verify the centered main README opening.
 
+- [ ] Render and inspect the original slide 4 at readable resolution.
+- [ ] Publish and verify the revised prevention story and figure order.
+
 ## Decisions
 
 Use the supplied slides as concept examples. Use the committed corpus and tests for implementation evidence so readers can distinguish a proposed scenario from a recorded result.
@@ -191,6 +196,8 @@ Use the supplied slides as concept examples. Use the committed corpus and tests 
 - FIB-4 uses the age printed on the latest lab document (matching the clinician's 1.69 in the corpus), falling back to date of birth. Platelets above 2000 or per mm3 are converted to G/L. Answers persist per patient key in a new SQLite answers table.
 
 - Center the title and any opening subtitle, badges, or quick links. Preserve the wording and use the existing alignment for the remaining content.
+
+- Use French prevention recommendations and Assurance Maladie reimbursement criteria to describe the problem. Keep recommendation and reimbursement eligibility conditional and retain the prototype's two implemented rule sets. Slide 4 presents the broader product vision.
 
 ## State
 

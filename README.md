@@ -1,12 +1,20 @@
+<div align="center">
+
 # Mo · preventive care evidence workspace
 
 **Doctineers hackathon prototype** · PDF extraction · source-linked review · FastAPI and SQLite
+
+</div>
 
 > **Problem.** When findings are scattered across reports, it takes time to trace a flag back to the right document and page before reviewing it.
 >
 > **Answer.** Mo turns uploaded PDF reports into a sourced timeline and patient dashboard. The prototype applies two rule sets, for bone-health/DXA and liver-fibrosis/FIB-4, and routes critical flags to a review inbox with identity-redacted evidence.
 
+<div align="center">
+
 [See the evidence](#what-the-demo-verifies) · [Run locally](#run-locally) · [Review workflow](#review-workflow) · [Integration and deployment](#integration-and-deployment)
+
+</div>
 
 ## From a report to a review
 

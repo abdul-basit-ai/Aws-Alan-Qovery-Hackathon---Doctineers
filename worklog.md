@@ -160,7 +160,7 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 - [x] Validate the prevention rules against the 20 committed demo PDFs: FIB-4 1.69 from docs 18 and 19, FibroScan completed by doc 20, DXA osteoporosis T-score -2.7 from doc 15.
 - [ ] Clinician review of rule wording and thresholds before the demo.
 
-- [ ] Publish and verify the centered main README opening.
+- [x] Publish and verify the centered main README opening.
 
 ## Decisions
 
@@ -340,4 +340,4 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 
 - Qovery initial-PDF release succeeded: exact6f0a1f1DEPLOYED, build15s/application48s/router17s. Read-only public readiness, protected review/follow-up routes and exact HTML/JS/CSS/Alan-logo checks pass. Existing local DXA scenario verification stands; no repeated suites, uploaded samples, live data changes or configuration changes. Doctor inbox refresh now uses same-patient initial context attachments. Future deployments require a new request.
 
-The main README alignment update is prepared.
+The centered main README opening was published and verified on `main`. Only Markdown alignment was changed in the README.

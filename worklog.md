@@ -2,9 +2,13 @@
 
 ## Goal
 
+Refresh the public Mo README with the MOmentum concept, implemented review workflow, synthetic extraction evidence and local reproduction.
+
 Extend the shared doctor-review workspace with identity-redacted PDFs and payloads, all-document evidence bundles, doctor-owned follow-up requests and one-click patient library sharing/comment replies. Preserve extraction, patient data, teammate rules and handoff. Publish to main and redeploy the existing Qovery application on the latest explicit request.
 
 ## Current instructions
+
+Publish the documentation refresh on main. Use the supplied deck illustrations. Scope this change to README, figures and this worklog.
 
 - User explicitly requests Qovery deployment of the initial-PDF fix. Deploy published6f0a1f1 on the existing mo-api, preserve storage/secrets and verify public readiness/assets. Reuse focused local functional checks; no sample-PDF uploads.
 
@@ -69,6 +73,8 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 
 ## Owners
 
+Mo documentation owner drafts and publishes the README and figures. The portfolio assembler reviews the combined presentation.
+
 - Initial doctor PDF issue: root assembles and owns edits, worklog and targeted real-browser reproduction; pdf_ingestion reviews backend references/privacy read-only and api reviews frontend display read-only. Peers coordinate directly; preserve all live records and no sample egress.
 
 - Anonymous follow-up: pdf_validation owns anonymization helper/dependency/PDF tests; pdf_ingestion owns doctor API/review/follow-up state and backend tests; api owns web files/UI tests. Root assembles docs/worklog/Git and end-to-end checks. Shared interface: docs/anonymized-followup-contract.md; peers coordinate directly.
@@ -98,6 +104,8 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 - Prevention rules: Juliette's session owns app/prevention.py, tests/test_prevention.py, the assessment endpoints/answers table and the Prevention check panel (web/index.html, web/app.js, web/styles.css additions). Merged from feat/prevention-rules as 06aaefa on renewed explicit authorization; clinical logic is preserved in the patient redesign.
 
 ## Unfinished work
+
+- [ ] Verify and publish the source-linked Mo README, figures and reproduction instructions.
 
 - [x] Deploy and verify6f0a1f1 initial doctor-PDF fix on Qovery.
 
@@ -164,6 +172,8 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 
 ## Decisions
 
+Use the supplied slides as concept examples. Use the committed corpus and tests for implementation evidence so readers can distinguish a proposed scenario from a recorded result.
+
 - FastAPI plus static HTML/CSS/JavaScript provides one deployable service and a small integration surface for the hackathon.
 - SQLite and local document storage use one mounted data directory and one service instance; scaling requires a shared database and object storage.
 - Protected API endpoints use an optional local development token, required in deployed mode; uploads and patient content never appear in application logs.
@@ -183,6 +193,8 @@ Extend the shared doctor-review workspace with identity-redacted PDFs and payloa
 - Center the title and any opening subtitle, badges, or quick links. Preserve the wording and use the existing alignment for the remaining content.
 
 ## State
+
+Mo documentation refresh underway. Reviewed the baseline README, both review contracts, the extraction validation report, test fixtures and local entry point.
 
 - Workspace initially contained the diagram and output artifacts, with no application or Git repository.
 - Node, Python and Qovery CLI are available. AWS CLI and Docker were not found on PATH. Cloud access is unverified.
